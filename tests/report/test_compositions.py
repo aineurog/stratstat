@@ -88,6 +88,20 @@ class TestTearSheet:
             f"Stats table missing kurtosis; cells: {cell_texts}"
         )
 
+    def test_stats_table_renders_rolling_summary_dict(self, daily_returns):
+        """The dict-valued rolling_summary renders as one table row."""
+        import plotly.graph_objects as go
+
+        fig = tear_sheet(daily_returns, periods_per_year=252)
+
+        table_trace = next(t for t in fig.data if isinstance(t, go.Table))
+        headers = [str(h) for h in table_trace.cells.values[0]]
+        values = [str(v) for v in table_trace.cells.values[1]]
+
+        idx = headers.index("  Rolling Summary")
+        assert "rolling_window_size" in values[idx]
+        assert "rolling_periods_count" in values[idx]
+
     def test_tear_sheet_stats_are_dynamic(self):
         """Stats table includes metrics beyond the original hardcoded 10."""
         rng = np.random.default_rng(42)

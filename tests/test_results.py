@@ -482,3 +482,69 @@ class TestDegenerateColumns:
         deg = df[df["name"] == "degenerate"].iloc[0]
         assert bool(deg["degenerate"]) is True
         assert deg["degenerate_reason"] == "single-asset input"
+
+
+class TestNewOutputShapes:
+    """Rendering of the array- and dict-valued outputs added recently."""
+
+    @pytest.fixture
+    def long_input(self):
+        from stratstat.inputs import ReturnsInput
+
+        rng = np.random.default_rng(11)
+        return ReturnsInput(rng.normal(0.001, 0.01, size=120), periods_per_year=252)
+
+    def test_to_frame_explodes_outlier_bounds(self, long_input):
+        from stratstat import compute
+
+        result = compute(long_input, "outlier_iqr")
+        df = MetricSet([result]).to_frame()
+
+        assert len(df) == 4
+        assert list(df["output_index"]) == [
+            "count",
+            "pct",
+            "lower_bound",
+            "upper_bound",
+        ]
+        np.testing.assert_allclose(
+            df["value"].to_numpy(dtype=float), result.value
+        )
+
+    def test_to_frame_keeps_dict_metrics_in_one_row(self, long_input):
+        from stratstat import compute
+
+        rolling = compute(long_input, "rolling_summary")
+        var_levels = compute(long_input, "var", confidences=[0.95, 0.99])
+        df = MetricSet([rolling, var_levels]).to_frame()
+
+        assert len(df) == 2
+        rolling_row = df[df["name"] == "rolling_summary"].iloc[0]
+        assert isinstance(rolling_row["value"], dict)
+        assert rolling_row["value"]["rolling_window_size"] == 30
+        assert len(rolling_row["output_index"]) == 14
+
+        var_row = df[df["name"] == "var"].iloc[0]
+        assert isinstance(var_row["value"], dict)
+        assert set(var_row["value"]) == {"var_95", "var_99"}
+        assert var_row["output_index"] == ["var_95", "var_99"]
+
+    def test_markdown_and_json_render_new_shapes(self, long_input):
+        from stratstat import compute
+
+        ms = MetricSet(
+            [
+                compute(long_input, "outlier_iqr"),
+                compute(long_input, "rolling_summary"),
+                compute(long_input, "var", confidences=[0.95, 0.99]),
+            ]
+        )
+
+        markdown = ms.to_markdown()
+        assert "outlier_iqr" in markdown
+        assert "rolling_summary" in markdown
+        assert "var" in markdown
+
+        payload = ms.to_json()
+        assert "rolling_summary" in payload
+        assert "var_95" in payload

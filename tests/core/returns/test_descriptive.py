@@ -1196,6 +1196,22 @@ class TestRegistryIntegration:
         assert "exposure_time" in names
         assert "period_kelly_criterion" in names
 
+    def test_compute_all_rolling_summary_runs_on_long_series(self):
+        """A 120-period series is long enough for rolling_summary to run."""
+        from stratstat import compute_all
+
+        rng = np.random.default_rng(7)
+        r = rng.normal(0.001, 0.01, size=120)
+        inp = ReturnsInput(r, periods_per_year=252)
+
+        result_set = compute_all(returns=inp, category="descriptive")
+
+        assert len(result_set) == 30
+        assert "rolling_summary" not in result_set.meta.get("skipped", [])
+        summary = next(r for r in result_set if r.name == "rolling_summary")
+        assert summary.value["rolling_window_size"] == 30
+        assert summary.value["rolling_periods_count"] == 91
+
 
 # ---------------------------------------------------------------------------
 # Stability of Timeseries
