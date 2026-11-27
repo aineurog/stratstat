@@ -3,7 +3,8 @@ Metric Inventory
 
 StratStat ships **182 registered metrics** across 8 categories. Every metric
 returns :class:`~stratstat.results.MetricResult` with a ``.meta["ref"]`` field
-citing the formula's source. The full formulas live in the
+citing the formula's source and a ``.meta["units"]`` field stating the scale
+of the value. The full formulas and the units contract live in the
 :doc:`formula-reference` page.
 
 .. list-table::

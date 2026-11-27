@@ -28,6 +28,7 @@ from stratstat.results import MetricResult
 # ---------------------------------------------------------------------------
 @register_metric(
     name="cagr",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -80,6 +81,7 @@ def cagr(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="annualized_volatility",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -151,6 +153,7 @@ def annualized_volatility(
 # ---------------------------------------------------------------------------
 @register_metric(
     name="cumulative_return",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -199,6 +202,7 @@ def cumulative_return(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="arithmetic_mean_return",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -236,6 +240,7 @@ def arithmetic_mean_return(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="geometric_mean_return",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -283,6 +288,7 @@ def geometric_mean_return(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="skewness",
+    units="ratio",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -406,6 +412,7 @@ def _kurtosis_arrays(
 
 @register_metric(
     name="excess_kurtosis",
+    units="ratio",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -453,6 +460,7 @@ def excess_kurtosis(input_data: ReturnsInput) -> MetricResult:
 
 @register_metric(
     name="raw_kurtosis",
+    units="ratio",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -504,6 +512,7 @@ def raw_kurtosis(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="best_period",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -547,6 +556,7 @@ def best_period(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="worst_period",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -590,6 +600,7 @@ def worst_period(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="positive_period_ratio",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -642,6 +653,7 @@ def positive_period_ratio(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="negative_period_ratio",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -695,6 +707,7 @@ def negative_period_ratio(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="autocorrelation",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -771,6 +784,7 @@ def autocorrelation(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="variance",
+    units="fraction_squared",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -811,6 +825,7 @@ def variance(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="standard_deviation",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -855,6 +870,7 @@ def standard_deviation(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="return_range",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -908,6 +924,17 @@ _PERCENTILE_REF = (
 
 @register_metric(
     name="percentiles",
+    units={
+        "1%": "fraction",
+        "5%": "fraction",
+        "10%": "fraction",
+        "25%": "fraction",
+        "50%": "fraction",
+        "75%": "fraction",
+        "90%": "fraction",
+        "95%": "fraction",
+        "99%": "fraction",
+    },
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -958,6 +985,7 @@ def percentiles(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="coefficient_of_variation",
+    units="ratio",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -1009,6 +1037,12 @@ def coefficient_of_variation(input_data: ReturnsInput) -> MetricResult:
 # ---------------------------------------------------------------------------
 @register_metric(
     name="outlier_iqr",
+    units={
+        "count": "count",
+        "pct": "percent",
+        "lower_bound": "fraction",
+        "upper_bound": "fraction",
+    },
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -1084,6 +1118,7 @@ _STABILITY_REF = "Standard regression; cited in empyrical"
 
 @register_metric(
     name="stability",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -1271,6 +1306,7 @@ _HURST_REF = (
 
 @register_metric(
     name="hurst_exponent",
+    units="ratio",
     requires="returns",
     category=("descriptive", "returns"),
     backend="sequential",
@@ -1339,6 +1375,7 @@ _FRACTAL_DIM_REF = "Mandelbrot (1975), 'Les Objets Fractals: Forme, Hasard et Di
 
 @register_metric(
     name="fractal_dimension",
+    units="ratio",
     requires="returns",
     category=("descriptive", "returns"),
     backend="sequential",
@@ -1475,6 +1512,12 @@ _CONSEC_WL_REF = "Schwager (1995, Schwager on Futures: Technical Analysis)"
 
 @register_metric(
     name="consecutive_wins_losses",
+    units={
+        "max_win_streak": "count",
+        "max_loss_streak": "count",
+        "current_win_streak": "count",
+        "current_loss_streak": "count",
+    },
     requires="returns",
     category=("descriptive", "returns"),
     backend="sequential",
@@ -1555,6 +1598,7 @@ _EXPOSURE_REF = (
 
 @register_metric(
     name="exposure_time",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -1613,6 +1657,7 @@ _AVG_UP_REF = "Industry convention; mean of the positive period returns."
 
 @register_metric(
     name="avg_up_period",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -1664,6 +1709,7 @@ _AVG_DOWN_REF = (
 
 @register_metric(
     name="avg_down_period",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -1714,6 +1760,7 @@ _PERIOD_PF_REF = "QuantStats-compatible convention; no independent academic sour
 
 @register_metric(
     name="period_profit_factor",
+    units="ratio",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -1770,6 +1817,7 @@ _PERIOD_PAYOFF_REF = "QuantStats-compatible convention; no independent academic 
 
 @register_metric(
     name="period_payoff_ratio",
+    units="ratio",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -1867,6 +1915,7 @@ def _period_kelly_col(col: NDArray[np.floating]) -> float:
 
 @register_metric(
     name="period_kelly_criterion",
+    units="fraction",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
@@ -1965,6 +2014,22 @@ def _rolling_value(
 
 @register_metric(
     name="rolling_summary",
+    units={
+        "rolling_return_mean_pct": "percent",
+        "rolling_return_std_pct": "percent",
+        "rolling_volatility_mean_pct": "percent",
+        "rolling_volatility_std_pct": "percent",
+        "rolling_sharpe_mean": "ratio",
+        "rolling_sharpe_std": "ratio",
+        "rolling_max_drawdown_mean_pct": "percent",
+        "rolling_max_drawdown_std_pct": "percent",
+        "volatility_of_volatility": "ratio",
+        "return_consistency": "ratio",
+        "sharpe_consistency": "ratio",
+        "trend_strength": "fraction",
+        "rolling_window_size": "periods",
+        "rolling_periods_count": "count",
+    },
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",

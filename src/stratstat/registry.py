@@ -7,11 +7,15 @@ Adding a new metric must never require editing a central dispatch block.
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
+from stratstat.results import MetricResult
+from stratstat.units import validate_units
+
 if TYPE_CHECKING:
-    from stratstat.results import MetricResult, MetricSet
+    from stratstat.results import MetricSet
 
 _registry: dict[str, dict[str, Any]] = {}
 
@@ -23,6 +27,8 @@ def register_metric(
     backend: str = "vectorized",
     ref: str = "",
     alias_of: str = "",
+    units: str | dict[str, str] | None = None,
+    dynamic_units: bool = False,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Decorator to register a metric function in the global registry.
 
@@ -35,21 +41,61 @@ def register_metric(
         alias_of: Canonical metric this one duplicates (e.g. a period-level
             twin of a trade-level metric).  ``compute_all`` drops aliases so
             the canonical metric is reported once.
+        units: Unit of the result value, from :data:`stratstat.units.UNITS`.
+            Use a single string when every part of the result shares that
+            unit, including labelled arrays whose labels are dynamic.  Use a
+            dict keyed by ``output_index`` (or by the value's keys for a dict
+            result) when the outputs carry different units.  The decorated
+            function is wrapped so every call, including a direct call,
+            records the unit in ``MetricResult.meta["units"]``.
+        dynamic_units: Set when the unit depends on the call arguments, such
+            as trade PnL in currency or fraction, drawdown duration in periods
+            or years, or a bootstrap target metric.  The metric function must
+            then set ``meta["units"]`` itself.
 
     Returns:
-        The decorated function, unchanged.
+        The decorated function.  Metrics that declare *units* are returned
+        wrapped so the unit is injected into the result metadata.
     """
+    if units is not None:
+        validate_units(units)
+    if units is not None and dynamic_units:
+        raise ValueError(
+            f"{name}: pass either units= or dynamic_units=True, not both."
+        )
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+        registered: Callable[..., Any] = func
+        if units is not None:
+            declared_units: str | dict[str, str] = (
+                dict(units) if isinstance(units, dict) else units
+            )
+
+            @functools.wraps(func)
+            def wrapper(*args: Any, **kwargs: Any) -> Any:
+                result = func(*args, **kwargs)
+                if isinstance(result, MetricResult):
+                    result.meta.setdefault("units", declared_units)
+                    validate_units(
+                        result.meta["units"],
+                        output_index=result.meta.get("output_index"),
+                        value=result.value,
+                    )
+                return result
+
+            registered = wrapper
+
         _registry[name] = {
-            "func": func,
+            "func": registered,
             "requires": requires,
             "category": category,
             "backend": backend,
             "ref": ref,
             "alias_of": alias_of,
+            "units": units,
+            "dynamic_units": dynamic_units,
         }
-        return func
+        return registered
 
     return decorator
 
@@ -69,7 +115,8 @@ def list_metrics(
 
     Returns:
         List of metric metadata dicts (name, requires, category, backend, ref,
-        alias_of).
+        alias_of, units, dynamic_units).  ``units`` is ``None`` for a metric
+        whose unit is resolved at call time.
     """
     results = []
     for name, meta in _registry.items():
@@ -87,6 +134,8 @@ def list_metrics(
                 "backend": meta["backend"],
                 "ref": meta["ref"],
                 "alias_of": meta["alias_of"],
+                "units": meta["units"],
+                "dynamic_units": meta["dynamic_units"],
             }
         )
     return results

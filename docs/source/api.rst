@@ -26,6 +26,13 @@ Results
    :members:
    :undoc-members:
 
+Units
+-----
+
+.. automodule:: stratstat.units
+   :members:
+   :undoc-members:
+
 Registry
 --------
 

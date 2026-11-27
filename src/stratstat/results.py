@@ -15,6 +15,8 @@ from typing import Any, TypeAlias
 import numpy as np
 import pandas as pd
 
+from stratstat.units import validate_units
+
 # ---------------------------------------------------------------------------
 # Display order for category sections
 # ---------------------------------------------------------------------------
@@ -150,7 +152,9 @@ class MetricResult:
             ``period_counts``.
         category: Tuple of classification tags (e.g. ("risk_adjusted", "returns")).
         periods_per_year: Annualization factor used, or None if not applicable.
-        meta: Dict of metadata — formula reference, convention used, ddof, etc.
+        meta: Dict of metadata — formula reference, convention used, ddof,
+            units, etc.  ``meta["units"]`` is a unit string, or a dict keyed
+            by ``meta["output_index"]`` when the result has labelled outputs.
     """
 
     name: str
@@ -158,6 +162,14 @@ class MetricResult:
     category: tuple[str, ...] = ()
     periods_per_year: int | None = None
     meta: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if "units" in self.meta:
+            validate_units(
+                self.meta["units"],
+                output_index=self.meta.get("output_index"),
+                value=self.value,
+            )
 
     def __repr__(self) -> str:
         val: Any = self.value

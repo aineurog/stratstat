@@ -19,6 +19,7 @@ from stratstat.exceptions import MetricNotApplicableError
 from stratstat.inputs import TradeInput
 from stratstat.registry import register_metric
 from stratstat.results import MetricResult
+from stratstat.units import pnl_units
 
 # ---------------------------------------------------------------------------
 # Citation strings
@@ -126,6 +127,7 @@ def _current_consecutive(mask: NDArray[np.bool_]) -> int:
 
 @register_metric(
     name="total_trades",
+    units="count",
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -153,6 +155,7 @@ def total_trades(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="win_rate",
+    units="fraction",
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -186,6 +189,7 @@ def win_rate(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="win_rate_long",
+    units="fraction",
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -224,6 +228,7 @@ def win_rate_long(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="win_rate_short",
+    units="fraction",
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -262,6 +267,7 @@ def win_rate_short(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="avg_win",
+    dynamic_units=True,
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -285,7 +291,7 @@ def avg_win(inp: TradeInput) -> MetricResult:
         value=value,
         category=("trades", "pnl"),
         periods_per_year=inp.periods_per_year,
-        meta={"ref": _REF_SCHWAGER},
+        meta={"ref": _REF_SCHWAGER, "units": pnl_units(inp.pnl_unit)},
     )
 
 
@@ -296,6 +302,7 @@ def avg_win(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="avg_loss",
+    dynamic_units=True,
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -319,7 +326,11 @@ def avg_loss(inp: TradeInput) -> MetricResult:
         value=value,
         category=("trades", "pnl"),
         periods_per_year=inp.periods_per_year,
-        meta={"ref": _REF_SCHWAGER, "sign": "preserved (negative)"},
+        meta={
+            "ref": _REF_SCHWAGER,
+            "sign": "preserved (negative)",
+            "units": pnl_units(inp.pnl_unit),
+        },
     )
 
 
@@ -330,6 +341,7 @@ def avg_loss(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="win_loss_ratio",
+    units="ratio",
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -364,6 +376,7 @@ def win_loss_ratio(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="profit_factor",
+    units="ratio",
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -404,6 +417,7 @@ def profit_factor(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="expectancy",
+    dynamic_units=True,
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -437,7 +451,12 @@ def expectancy(inp: TradeInput) -> MetricResult:
         value=value,
         category=("trades", "pnl"),
         periods_per_year=inp.periods_per_year,
-        meta={"ref": _REF_THARP, "pnl_basis": inp.pnl_basis, "converted": converted},
+        meta={
+            "ref": _REF_THARP,
+            "pnl_basis": inp.pnl_basis,
+            "converted": converted,
+            "units": pnl_units(inp.pnl_unit),
+        },
     )
 
 
@@ -448,6 +467,7 @@ def expectancy(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="avg_holding_period",
+    units="periods",
     requires="trades",
     category=("trades", "duration"),
     backend="vectorized",
@@ -483,6 +503,13 @@ def avg_holding_period(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="holding_period_distribution",
+    units={
+        "min": "periods",
+        "p25": "periods",
+        "p50": "periods",
+        "p75": "periods",
+        "max": "periods",
+    },
     requires="trades",
     category=("trades", "duration"),
     backend="vectorized",
@@ -529,6 +556,7 @@ def holding_period_distribution(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="max_consecutive_wins",
+    units="count",
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -557,6 +585,7 @@ def max_consecutive_wins(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="max_consecutive_losses",
+    units="count",
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -585,6 +614,12 @@ def max_consecutive_losses(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="consecutive_trade_wins_losses",
+    units={
+        "max_win_streak": "count",
+        "max_loss_streak": "count",
+        "current_win_streak": "count",
+        "current_loss_streak": "count",
+    },
     requires="trades",
     category=("trades",),
     backend="sequential",
@@ -633,6 +668,7 @@ def consecutive_trade_wins_losses(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="pnl_distribution",
+    dynamic_units=True,
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -658,6 +694,7 @@ def pnl_distribution(inp: TradeInput) -> MetricResult:
                 np.percentile(valid, 95),
             ]
         )
+    unit = pnl_units(inp.pnl_unit)
     return MetricResult(
         name="pnl_distribution",
         value=arr,
@@ -666,6 +703,14 @@ def pnl_distribution(inp: TradeInput) -> MetricResult:
         meta={
             "ref": _REF_THARP_CH7,
             "output_index": ["mean", "median", "std", "skewness", "p5", "p95"],
+            "units": {
+                "mean": unit,
+                "median": unit,
+                "std": unit,
+                "skewness": "ratio",
+                "p5": unit,
+                "p95": unit,
+            },
         },
     )
 
@@ -677,6 +722,12 @@ def pnl_distribution(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="implementation_shortfall",
+    units={
+        "mean": "fraction",
+        "std": "fraction",
+        "min": "fraction",
+        "max": "fraction",
+    },
     requires="trades",
     category=("trades", "execution"),
     backend="vectorized",
@@ -744,6 +795,7 @@ def implementation_shortfall(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="best_trade",
+    dynamic_units=True,
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -765,7 +817,7 @@ def best_trade(inp: TradeInput) -> MetricResult:
         value=value,
         category=("trades",),
         periods_per_year=inp.periods_per_year,
-        meta={"ref": _REF_SCHWAGER},
+        meta={"ref": _REF_SCHWAGER, "units": pnl_units(inp.pnl_unit)},
     )
 
 
@@ -776,6 +828,7 @@ def best_trade(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="worst_trade",
+    dynamic_units=True,
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -797,7 +850,7 @@ def worst_trade(inp: TradeInput) -> MetricResult:
         value=value,
         category=("trades",),
         periods_per_year=inp.periods_per_year,
-        meta={"ref": _REF_SCHWAGER},
+        meta={"ref": _REF_SCHWAGER, "units": pnl_units(inp.pnl_unit)},
     )
 
 
@@ -808,6 +861,7 @@ def worst_trade(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="avg_winning_duration",
+    units="periods",
     requires="trades",
     category=("trades", "duration"),
     backend="vectorized",
@@ -846,6 +900,7 @@ def avg_winning_duration(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="avg_losing_duration",
+    units="periods",
     requires="trades",
     category=("trades", "duration"),
     backend="vectorized",
@@ -884,6 +939,7 @@ def avg_losing_duration(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="payoff_ratio",
+    units="ratio",
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -920,6 +976,7 @@ def payoff_ratio(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="cpc_ratio",
+    units="ratio",
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -967,6 +1024,7 @@ def cpc_ratio(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="sqn",
+    units="ratio",
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -1011,6 +1069,7 @@ def sqn(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="trade_duration_std",
+    units="periods",
     requires="trades",
     category=("trades", "duration"),
     backend="vectorized",
@@ -1046,6 +1105,7 @@ def trade_duration_std(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="trade_return_std",
+    dynamic_units=True,
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -1069,7 +1129,11 @@ def trade_return_std(inp: TradeInput) -> MetricResult:
         value=value,
         category=("trades", "pnl"),
         periods_per_year=inp.periods_per_year,
-        meta={"ref": _REF_FISHER, "ddof": 1},
+        meta={
+            "ref": _REF_FISHER,
+            "ddof": 1,
+            "units": pnl_units(inp.pnl_unit),
+        },
     )
 
 
@@ -1080,6 +1144,7 @@ def trade_return_std(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="geometric_mean_return_per_trade",
+    units="fraction",
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -1126,6 +1191,7 @@ def geometric_mean_return_per_trade(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="outlier_win_ratio",
+    units="ratio",
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -1168,6 +1234,7 @@ def outlier_win_ratio(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="outlier_loss_ratio",
+    units="ratio",
     requires="trades",
     category=("trades",),
     backend="vectorized",
@@ -1210,6 +1277,11 @@ def outlier_loss_ratio(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="mfe",
+    units={
+        "mean": "fraction",
+        "max": "fraction",
+        "min": "fraction",
+    },
     requires="trades",
     category=("trades", "excursion"),
     backend="vectorized",
@@ -1255,6 +1327,11 @@ def mfe(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="mae",
+    units={
+        "mean": "fraction",
+        "max": "fraction",
+        "min": "fraction",
+    },
     requires="trades",
     category=("trades", "excursion"),
     backend="vectorized",
@@ -1301,6 +1378,7 @@ def mae(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="kelly_criterion",
+    units="fraction",
     requires="trades",
     category=("trades", "pnl"),
     backend="vectorized",
@@ -1358,6 +1436,10 @@ def kelly_criterion(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="long_short_trade_count",
+    units={
+        "long": "count",
+        "short": "count",
+    },
     requires="trades",
     category=("trades", "breakdown"),
     backend="vectorized",
@@ -1393,15 +1475,19 @@ def long_short_trade_count(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="long_short_trade_pct",
+    units={
+        "long_pct": "percent",
+        "short_pct": "percent",
+    },
     requires="trades",
     category=("trades", "breakdown"),
     backend="vectorized",
     ref=_REF_SCHWAGER,
 )
 def long_short_trade_pct(inp: TradeInput) -> MetricResult:
-    r"""Fraction of all trades that are long vs. short.
+    r"""Percent of all trades that are long vs. short (0 to 100).
 
-    Returns ``[p_long, p_short]``.
+    Returns ``[pct_long, pct_short]``.
     """
     _require_field(inp, "side", "long_short_trade_pct")
     is_long = inp.is_long
@@ -1410,7 +1496,7 @@ def long_short_trade_pct(inp: TradeInput) -> MetricResult:
     if n == 0:
         arr: NDArray[np.floating] = np.full(2, np.nan)
     else:
-        arr = np.array([np.mean(is_long), np.mean(~is_long)], dtype=np.float64)
+        arr = np.array([np.mean(is_long), np.mean(~is_long)], dtype=np.float64) * 100.0
     return MetricResult(
         name="long_short_trade_pct",
         value=arr,
@@ -1430,6 +1516,12 @@ def long_short_trade_pct(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="long_short_winning_losing",
+    units={
+        "long_win": "count",
+        "long_loss": "count",
+        "short_win": "count",
+        "short_loss": "count",
+    },
     requires="trades",
     category=("trades", "breakdown"),
     backend="vectorized",
@@ -1480,6 +1572,10 @@ def long_short_winning_losing(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="long_short_avg_duration",
+    units={
+        "long_avg_duration": "periods",
+        "short_avg_duration": "periods",
+    },
     requires="trades",
     category=("trades", "breakdown"),
     backend="vectorized",
@@ -1526,6 +1622,7 @@ def long_short_avg_duration(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="long_short_total_pnl",
+    dynamic_units=True,
     requires="trades",
     category=("trades", "breakdown"),
     backend="vectorized",
@@ -1553,6 +1650,9 @@ def long_short_total_pnl(inp: TradeInput) -> MetricResult:
         meta={
             "ref": _REF_SCHWAGER,
             "output_index": ["long_total_pnl", "short_total_pnl"],
+            "units": dict.fromkeys(
+                ["long_total_pnl", "short_total_pnl"], pnl_units(inp.pnl_unit)
+            ),
         },
     )
 
@@ -1564,6 +1664,7 @@ def long_short_total_pnl(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="long_short_avg_pnl",
+    dynamic_units=True,
     requires="trades",
     category=("trades", "breakdown"),
     backend="vectorized",
@@ -1596,6 +1697,9 @@ def long_short_avg_pnl(inp: TradeInput) -> MetricResult:
         meta={
             "ref": _REF_SCHWAGER,
             "output_index": ["long_avg_pnl", "short_avg_pnl"],
+            "units": dict.fromkeys(
+                ["long_avg_pnl", "short_avg_pnl"], pnl_units(inp.pnl_unit)
+            ),
         },
     )
 
@@ -1607,6 +1711,7 @@ def long_short_avg_pnl(inp: TradeInput) -> MetricResult:
 
 @register_metric(
     name="long_short_best_worst",
+    dynamic_units=True,
     requires="trades",
     category=("trades", "breakdown"),
     backend="vectorized",
@@ -1644,5 +1749,9 @@ def long_short_best_worst(inp: TradeInput) -> MetricResult:
                 "best_short",
                 "worst_short",
             ],
+            "units": dict.fromkeys(
+                ["best_long", "worst_long", "best_short", "worst_short"],
+                pnl_units(inp.pnl_unit),
+            ),
         },
     )

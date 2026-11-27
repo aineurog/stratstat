@@ -151,6 +151,11 @@ _REF_GROSS = _REF_ANG_CH2
 
 @register_metric(
     name="gross_exposure",
+    units={
+        "current": "fraction",
+        "max": "fraction",
+        "mean": "fraction",
+    },
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -190,6 +195,13 @@ _REF_NET = _REF_ANG_CH2
 
 @register_metric(
     name="net_exposure",
+    units={
+        "current": "fraction",
+        "max": "fraction",
+        "min": "fraction",
+        "mean": "fraction",
+        "range": "fraction",
+    },
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -231,6 +243,7 @@ _REF_LEVERAGE = _REF_ANG_CH2
 
 @register_metric(
     name="leverage",
+    units="ratio",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -277,20 +290,21 @@ _REF_LONG_EXP = _REF_GIPS + " Also see " + _REF_BACON_113
 
 @register_metric(
     name="long_exposure_pct",
+    units="percent",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
     ref=_REF_LONG_EXP,
 )
 def long_exposure_pct(inp: ExposureInput) -> MetricResult:
-    r"""Average long exposure as a fraction of portfolio value.
+    r"""Average long exposure as a percent (0 to 100) of portfolio value.
 
     .. math::
-        \text{LE\%}_t = \sum_{i} w_{i,t} \cdot
+        \text{LE\%}_t = 100 \sum_{i} w_{i,t} \cdot
         \mathbf{1}_{[w_{i,t} > 0]}
     """
     le = _long_exposure_series(inp.positions)
-    value: float = float(np.nanmean(le))
+    value: float = float(np.nanmean(le)) * 100.0
     return MetricResult(
         name="long_exposure_pct",
         value=value,
@@ -309,20 +323,21 @@ _REF_SHORT_EXP = _REF_LONG_EXP  # same citation
 
 @register_metric(
     name="short_exposure_pct",
+    units="percent",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
     ref=_REF_SHORT_EXP,
 )
 def short_exposure_pct(inp: ExposureInput) -> MetricResult:
-    r"""Average short exposure as a fraction of portfolio value.
+    r"""Average short exposure as a percent (0 to 100) of portfolio value.
 
     .. math::
-        \text{SE\%}_t = \sum_{i} |w_{i,t}| \cdot
+        \text{SE\%}_t = 100 \sum_{i} |w_{i,t}| \cdot
         \mathbf{1}_{[w_{i,t} < 0]}
     """
     se = _short_exposure_series(inp.positions)
-    value: float = float(np.nanmean(se))
+    value: float = float(np.nanmean(se)) * 100.0
     return MetricResult(
         name="short_exposure_pct",
         value=value,
@@ -341,6 +356,7 @@ _REF_LONG_BOOK = _REF_BACON_115
 
 @register_metric(
     name="long_book_return",
+    units="fraction",
     requires="exposure",
     category=("exposure", "attribution"),
     backend="vectorized",
@@ -384,6 +400,7 @@ _REF_SHORT_BOOK = _REF_BACON_115
 
 @register_metric(
     name="short_book_return",
+    units="fraction",
     requires="exposure",
     category=("exposure", "attribution"),
     backend="vectorized",
@@ -427,6 +444,7 @@ _REF_LONG_BETA = _REF_AFP2014
 
 @register_metric(
     name="long_beta",
+    units="ratio",
     requires="exposure",
     category=("exposure", "risk"),
     backend="vectorized",
@@ -475,6 +493,7 @@ _REF_SHORT_BETA = _REF_AFP2014
 
 @register_metric(
     name="short_beta",
+    units="ratio",
     requires="exposure",
     category=("exposure", "risk"),
     backend="vectorized",
@@ -523,6 +542,7 @@ _REF_HHI = _REF_HHI_HIRSCHMAN + " " + _REF_HHI_ADELMAN
 
 @register_metric(
     name="position_concentration",
+    units="fraction",
     requires="exposure",
     category=("exposure", "concentration"),
     backend="vectorized",
@@ -565,6 +585,7 @@ _REF_EFF_N = _REF_HHI_ADELMAN
 
 @register_metric(
     name="effective_n_positions",
+    units="ratio",
     requires="exposure",
     category=("exposure", "concentration"),
     backend="vectorized",
@@ -608,6 +629,7 @@ _REF_TO = _REF_TURNOVER + " Also see " + _REF_BACON_116
 
 @register_metric(
     name="turnover",
+    units="ratio",
     requires="exposure",
     category=("exposure", "turnover"),
     backend="vectorized",
@@ -660,6 +682,7 @@ _REF_AVG_W = _REF_BACON_112
 
 @register_metric(
     name="avg_holding_weight",
+    units="fraction",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -698,6 +721,7 @@ _REF_COVERAGE = _REF_BACON_112
 
 @register_metric(
     name="position_coverage",
+    units="fraction",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -735,6 +759,7 @@ _REF_LS_COVERAGE = _REF_COVERAGE
 
 @register_metric(
     name="long_position_coverage",
+    units="fraction",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -763,6 +788,7 @@ def long_position_coverage(inp: ExposureInput) -> MetricResult:
 
 @register_metric(
     name="short_position_coverage",
+    units="fraction",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -798,6 +824,7 @@ _REF_EXP_VOL = _REF_BACON_113
 
 @register_metric(
     name="exposure_volatility",
+    units="fraction",
     requires="exposure",
     category=("exposure", "risk"),
     backend="vectorized",
@@ -829,6 +856,7 @@ _REF_NET_VOL = _REF_EXP_VOL
 
 @register_metric(
     name="net_exposure_volatility",
+    units="fraction",
     requires="exposure",
     category=("exposure", "risk"),
     backend="vectorized",
@@ -860,6 +888,7 @@ _REF_EXP_CV = _REF_PEARSON
 
 @register_metric(
     name="exposure_cv",
+    units="ratio",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -893,6 +922,7 @@ _REF_UTIL = _REF_BACON_113
 
 @register_metric(
     name="exposure_utilization",
+    units="fraction",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -927,6 +957,7 @@ _REF_BIAS = _REF_BACON_113 + " " + _REF_ANG_CH2
 
 @register_metric(
     name="exposure_directional_bias",
+    units="fraction",
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -960,6 +991,13 @@ _REF_PCTL = _REF_HYNDMAN
 
 @register_metric(
     name="exposure_percentiles",
+    units={
+        "p25": "fraction",
+        "p50": "fraction",
+        "p75": "fraction",
+        "p90": "fraction",
+        "p95": "fraction",
+    },
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -997,6 +1035,13 @@ _REF_COUNTS = _REF_BACON_112
 
 @register_metric(
     name="period_counts",
+    units={
+        "total": "count",
+        "position": "count",
+        "long": "count",
+        "short": "count",
+        "idle": "count",
+    },
     requires="exposure",
     category=("exposure",),
     backend="vectorized",
@@ -1057,6 +1102,7 @@ _ACTIVE_SHARE_REF = (
 
 @register_metric(
     name="active_share",
+    units="fraction",
     requires="exposure",
     category=("exposure", "relative"),
     backend="vectorized",

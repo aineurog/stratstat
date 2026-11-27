@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Machine readable units on every result. `MetricResult.meta["units"]` now
+  states the scale of the value, or a dict of units keyed by `output_index`
+  when one result mixes scales. The vocabulary is closed: `fraction`,
+  `fraction_squared`, `percent`, `ratio`, `probability`, `statistic`, `count`,
+  `currency`, `periods`, and `years`. Units are declared on the
+  `@register_metric` decorator with `units=` or, when the unit depends on call
+  arguments, `dynamic_units=True`. Validation runs at registration, on every
+  direct call, and when a `MetricResult` is constructed.
 - Three descriptive metrics: `raw_kurtosis` (Fisher=False, normal = 3),
   `standard_deviation` (sample, `ddof=1`), and `rolling_summary`, a fixed
   window summary of rolling return, volatility, Sharpe, and drawdown
@@ -24,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `long_exposure_pct`, `short_exposure_pct`, and `long_short_trade_pct` now
+  report percentages on a 0–100 scale instead of 0–1 fractions, so every
+  `_pct` name and label follows one rule.
 - `outlier_iqr` now returns the IQR lower and upper bounds alongside the count
   and percentage (`output_index` is `count`, `pct`, `lower_bound`,
   `upper_bound`).

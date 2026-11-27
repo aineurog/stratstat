@@ -313,7 +313,7 @@ class TestLongExposurePct:
             np.where(inp_no_ret.positions > 0, inp_no_ret.positions, 0),
             axis=1,
         )
-        np.testing.assert_allclose(result.value, np.nanmean(le))
+        np.testing.assert_allclose(result.value, np.nanmean(le) * 100.0)
 
     def test_all_short(self):
         positions = np.array([[-0.3, -0.2], [-0.1, -0.4]])
@@ -329,7 +329,7 @@ class TestLongExposurePct:
         from stratstat.registry import _compute_one
 
         result = _compute_one(inp, "long_exposure_pct")
-        assert result.value == 0.5  # mean of [0.5, 0.5] = 0.5
+        assert result.value == 50.0  # mean of [0.5, 0.5] = 0.5 -> 50 percent
 
 
 # ===================================================================
@@ -352,7 +352,7 @@ class TestShortExposurePct:
             ),
             axis=1,
         )
-        np.testing.assert_allclose(result.value, np.nanmean(se))
+        np.testing.assert_allclose(result.value, np.nanmean(se) * 100.0)
 
     def test_all_long(self):
         positions = np.array([[0.3, 0.2], [0.1, 0.4]])
@@ -368,7 +368,7 @@ class TestShortExposurePct:
         from stratstat.registry import _compute_one
 
         result = _compute_one(inp, "short_exposure_pct")
-        assert result.value == 0.5  # mean of [0.5, 0.5] = 0.5
+        assert result.value == 50.0  # mean of [0.5, 0.5] = 0.5 -> 50 percent
 
 
 # ===================================================================

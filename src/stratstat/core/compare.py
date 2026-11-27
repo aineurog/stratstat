@@ -270,6 +270,7 @@ def _cov_matrix(
 
 @register_metric(
     name="correlation_matrix",
+    units="fraction",
     requires="compare",
     category=("relative", "compare"),
     backend="vectorized",
@@ -319,6 +320,7 @@ def correlation_matrix(inp: CompareInput) -> MetricResult:
 
 @register_metric(
     name="diversification_ratio",
+    units="ratio",
     requires="compare",
     category=("relative", "compare"),
     backend="vectorized",
@@ -400,6 +402,11 @@ def diversification_ratio(inp: CompareInput) -> MetricResult:
 
 @register_metric(
     name="sharpe_difference_test",
+    units={
+        "z": "statistic",
+        "p_value": "probability",
+        "sr_diff": "ratio",
+    },
     requires="compare",
     category=("relative", "compare"),
     backend="vectorized",
@@ -568,6 +575,10 @@ def _stationary_bootstrap(
 
 @register_metric(
     name="whites_reality_check",
+    units={
+        "statistic": "statistic",
+        "p_value": "probability",
+    },
     requires="compare",
     category=("relative", "compare"),
     backend="resampling",
@@ -736,6 +747,10 @@ def _pbo_overfit_fallback(
 
 @register_metric(
     name="pbo",
+    units={
+        "pbo": "fraction",
+        "n_splits": "count",
+    },
     requires="compare",
     category=("relative", "compare"),
     backend="resampling",
@@ -838,6 +853,7 @@ def pbo(
 
 @register_metric(
     name="marginal_contribution_to_risk",
+    units="fraction",
     requires="compare",
     category=("relative", "compare"),
     backend="vectorized",
@@ -952,6 +968,7 @@ def marginal_contribution_to_risk(inp: CompareInput) -> MetricResult:
 
 @register_metric(
     name="component_var",
+    units="fraction",
     requires="compare",
     category=("relative", "compare"),
     backend="vectorized",

@@ -1247,8 +1247,8 @@ class TestLongShortTradePct:
         result = _compute_one(inp_basic, "long_short_trade_pct")
         is_long = inp_basic.is_long
         assert is_long is not None
-        expected_long = np.mean(is_long)
-        expected_short = np.mean(~is_long)
+        expected_long = np.mean(is_long) * 100.0
+        expected_short = np.mean(~is_long) * 100.0
         np.testing.assert_array_almost_equal(result.value, [expected_long, expected_short])
 
     def test_empty(self):

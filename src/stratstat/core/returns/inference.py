@@ -337,6 +337,7 @@ _JB_REF = (
 
 @register_metric(
     name="jarque_bera",
+    units="statistic",
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -407,6 +408,7 @@ _PSR_REF = (
 
 @register_metric(
     name="psr",
+    units="probability",
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -538,6 +540,7 @@ def _probabilistic_sortino(
 
 @register_metric(
     name="probabilistic_sortino_ratio",
+    units="probability",
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -583,6 +586,7 @@ def probabilistic_sortino_ratio(
 
 @register_metric(
     name="probabilistic_adjusted_sortino_ratio",
+    units="probability",
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -640,6 +644,7 @@ _DSR_REF = (
 
 @register_metric(
     name="dsr",
+    units="probability",
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -734,6 +739,7 @@ _LO_SE_REF = "Lo (2002), 'The Statistics of Sharpe Ratios,' Financial Analysts J
 
 @register_metric(
     name="lo_sharpe_se",
+    units="ratio",
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -812,6 +818,10 @@ _SHARPE_CI_REF = "Lo (2002), 'The Statistics of Sharpe Ratios,' Financial Analys
 
 @register_metric(
     name="sharpe_ci_analytic",
+    units={
+        "lower": "ratio",
+        "upper": "ratio",
+    },
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -962,6 +972,10 @@ def _sharpe_bootstrap_fallback(
 
 @register_metric(
     name="sharpe_ci_bootstrap",
+    units={
+        "lower": "ratio",
+        "upper": "ratio",
+    },
     requires="returns",
     category=("inference", "returns"),
     backend="resampling",
@@ -1075,6 +1089,7 @@ _MIN_TR_REF = (
 
 @register_metric(
     name="min_track_record_length",
+    units="periods",
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -1162,6 +1177,7 @@ _BOOT_CI_REF = (
 
 @register_metric(
     name="block_bootstrap_ci",
+    dynamic_units=True,
     requires="returns",
     category=("inference", "returns"),
     backend="resampling",
@@ -1203,6 +1219,18 @@ def block_bootstrap_ci(
     r = input_data.values[:, 0]  # 1-D
     n = len(r)
 
+    probe = _compute_one(input_data, target_metric, **metric_kwargs)
+    probe_units = probe.meta.get("units")
+    if isinstance(probe.value, dict) or (
+        isinstance(probe.value, np.ndarray) and probe.value.size > 1
+    ):
+        raise ValueError("block_bootstrap_ci requires a scalar target metric.")
+    if not isinstance(probe_units, str):
+        raise ValueError(
+            f"{target_metric!r} must declare a single string unit "
+            "to be used with block_bootstrap_ci."
+        )
+
     if block_len is None:
         block_len = max(1, int(np.ceil(n ** (1.0 / 3.0))))
     block_len = min(block_len, n)
@@ -1236,6 +1264,7 @@ def block_bootstrap_ci(
                 "n_reps": n_reps,
                 "block_len": block_len,
                 "output_index": ["lower", "upper"],
+                "units": {"lower": probe_units, "upper": probe_units},
                 "note": "All bootstrap replicates produced NaN.",
             },
         )
@@ -1259,6 +1288,7 @@ def block_bootstrap_ci(
             "n_valid_reps": len(boot_vals),
             "block_len": block_len,
             "output_index": ["lower", "upper"],
+            "units": {"lower": probe_units, "upper": probe_units},
         },
     )
 
@@ -1273,6 +1303,7 @@ _BIAS_RATIO_REF = 'Abdulali (2006), "Detecting Smoothed Returns"'
 
 @register_metric(
     name="bias_ratio",
+    units="ratio",
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -1354,6 +1385,7 @@ _ASR_REF = "Pezier & White (2008)"
 
 @register_metric(
     name="skewness_adjusted_sharpe",
+    units="ratio",
     requires="returns",
     category=("inference", "returns"),
     backend="vectorized",
@@ -1452,6 +1484,13 @@ _TARGET_CODES: dict[str, int] = {
 }
 
 _MC_SUMMARY_INDEX = ["min", "p05", "median", "mean", "p95", "max", "std"]
+
+_MC_TARGET_UNITS: dict[str, str] = {
+    "equity": "fraction",
+    "sharpe": "ratio",
+    "max_drawdown": "fraction",
+    "cagr": "fraction",
+}
 
 
 def _mc_indices(n: int, sims: int, seed: int | None) -> NDArray[np.int64]:
@@ -1570,6 +1609,7 @@ def _mc_inputs(
 
 @register_metric(
     name="monte_carlo_distribution",
+    dynamic_units=True,
     requires="returns",
     category=("inference", "returns"),
     backend="resampling",
@@ -1623,12 +1663,17 @@ def monte_carlo_distribution(
             "method": method,
             "seed": seed,
             "output_index": list(_MC_SUMMARY_INDEX),
+            "units": dict.fromkeys(_MC_SUMMARY_INDEX, _MC_TARGET_UNITS[target]),
         },
     )
 
 
 @register_metric(
     name="monte_carlo_probabilities",
+    units={
+        "p_bust": "probability",
+        "p_goal": "probability",
+    },
     requires="returns",
     category=("inference", "returns"),
     backend="resampling",

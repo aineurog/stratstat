@@ -402,6 +402,7 @@ _MAX_DD_REF = (
 
 @register_metric(
     name="max_drawdown",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -459,6 +460,7 @@ _LONGEST_DD_REF = "van Hemert et al. (2020, Tactical Asset Allocation, Ch. 5)"
 
 @register_metric(
     name="longest_drawdown_duration",
+    dynamic_units=True,
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -525,6 +527,11 @@ _TTR_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd ed., S
 
 @register_metric(
     name="time_to_recovery",
+    units={
+        "mean": "periods",
+        "median": "periods",
+        "max": "periods",
+    },
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -596,6 +603,7 @@ _AVG_DD_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd ed.
 
 @register_metric(
     name="average_drawdown",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -650,6 +658,7 @@ _AVG_DD_DUR_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd
 
 @register_metric(
     name="average_drawdown_duration",
+    units="periods",
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -701,6 +710,7 @@ _ULCER_REF = "Martin & McCann (1989, The Investor's Guide to Fidelity Funds); Ma
 
 @register_metric(
     name="ulcer_index",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -750,6 +760,7 @@ _DOWNSIDE_DEV_REF = "Sortino & van der Meer (1991); Sortino & Price (1994)"
 
 @register_metric(
     name="downside_deviation",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -796,6 +807,7 @@ _DOWNSIDE_SEMIVAR_REF = "Markowitz (1959); Sortino & van der Meer (1991)"
 
 @register_metric(
     name="downside_semivariance",
+    units="fraction_squared",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -843,6 +855,7 @@ _UPSIDE_DEV_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd
 
 @register_metric(
     name="upside_deviation",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -978,6 +991,7 @@ def _var_array(
 
 @register_metric(
     name="var",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -1051,6 +1065,7 @@ def var(
                 "method": method,
                 "confidences": seq,
                 "output_index": list(values),
+                "units": dict.fromkeys(values, "fraction"),
             },
         )
 
@@ -1091,6 +1106,7 @@ _MODIFIED_VAR_REF = (
 
 @register_metric(
     name="modified_var",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -1192,6 +1208,7 @@ def _cvar_array(
 
 @register_metric(
     name="cvar",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -1260,6 +1277,7 @@ def cvar(
                 "method": method,
                 "confidences": seq,
                 "output_index": list(values),
+                "units": dict.fromkeys(values, "fraction"),
             },
         )
 
@@ -1295,6 +1313,7 @@ _TAIL_RATIO_REF = "Connor, Goldberg & Korajczyk (2010, Portfolio Risk Analysis, 
 
 @register_metric(
     name="tail_ratio",
+    units="ratio",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -1376,6 +1395,7 @@ _CSR_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd ed., S
 
 @register_metric(
     name="common_sense_ratio",
+    units="ratio",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -1459,6 +1479,7 @@ _HILL_REF = (
 
 @register_metric(
     name="hill_tail_index",
+    units="ratio",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -1565,6 +1586,10 @@ _GPD_REF = (
 
 @register_metric(
     name="gpd_tail_fit",
+    units={
+        "shape": "ratio",
+        "scale": "fraction",
+    },
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -1662,6 +1687,7 @@ _ROR_REF = "Vince (1990, Portfolio Management Formulas)"
 
 @register_metric(
     name="risk_of_ruin",
+    units="probability",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -1735,6 +1761,7 @@ _DD_VOL_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd ed.
 
 @register_metric(
     name="drawdown_volatility",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -1782,6 +1809,7 @@ _DD_COUNT_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd e
 
 @register_metric(
     name="drawdown_periods_count",
+    units="count",
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -1827,6 +1855,7 @@ _CURR_DD_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd ed
 
 @register_metric(
     name="current_drawdown",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -1874,6 +1903,7 @@ _CURR_DD_DUR_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2n
 
 @register_metric(
     name="current_drawdown_duration",
+    units="periods",
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -1929,6 +1959,7 @@ _DD_TOT_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd ed.
 
 @register_metric(
     name="drawdown_total_duration",
+    units="periods",
     requires="returns",
     category=("risk", "returns"),
     backend="sequential",
@@ -1979,6 +2010,7 @@ _PAIN_INDEX_REF = "Zephyr Associates; Becker (2006)"
 
 @register_metric(
     name="pain_index",
+    units="fraction",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",
@@ -2031,6 +2063,7 @@ _PROSPECT_RATIO_REF = "Watanabe (2005)"
 
 @register_metric(
     name="prospect_ratio",
+    units="ratio",
     requires="returns",
     category=("risk", "returns"),
     backend="vectorized",

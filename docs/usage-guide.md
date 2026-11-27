@@ -68,6 +68,34 @@ units.
 `(1 + rf) ** (1 / periods_per_year) - 1`, matching QuantStats. The annual value
 and the derived per period value are both recorded in `meta`.
 
+### Result units
+
+Every `MetricResult` records the scale of its value in `meta["units"]`. The
+vocabulary is closed: `fraction`, `fraction_squared`, `percent`, `ratio`,
+`probability`, `statistic`, `count`, `currency`, `periods`, and `years`. A
+value in `fraction` units is a decimal (`0.12` is twelve percent); a value in
+`percent` units is on a 0 to 100 scale (`12.0`).
+
+`meta["units"]` is a single string when the whole result shares one unit, and
+a dict keyed by `output_index` (or by the value's keys for a dict result) when
+the outputs differ. For example, `percentiles` carries a dict of levels, and
+`pnl_distribution` marks `skewness` as `ratio` while its location and spread
+keys take the trade pnl unit.
+
+Any metric name ending in `_pct`, and any output label ending in `_pct` or
+equal to `pct`, is on the 0 to 100 scale. Several metrics resolve their unit at
+call time: trade pnl metrics follow `pnl_unit`, `longest_drawdown_duration`
+follows its `units` argument, `block_bootstrap_ci` inherits its target
+metric's unit, and `monte_carlo_distribution` depends on its `target`.
+
+```python
+from stratstat import compute
+
+result = compute(returns, "long_exposure_pct")
+result.value          # 52.5
+result.meta["units"]  # "percent"
+```
+
 ### Excursion precedence
 
 The `mfe` and `mae` metrics derive per trade excursion from the first source

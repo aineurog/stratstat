@@ -34,6 +34,54 @@ reference uses the standard pre-division form (Sharpe 1994).
 
 ---
 
+## Units
+
+Every `MetricResult` records its scale in `meta["units"]`. The vocabulary is
+closed, so a consumer can format or validate a number without inspecting the
+metric name.
+
+| Unit | Meaning |
+|---|---|
+| `fraction` | A decimal rate, proportion, weight, return, correlation, or volatility. `0.12` is twelve percent. |
+| `fraction_squared` | A squared decimal fraction. Variance and semivariance. |
+| `percent` | Percentage points on a 0 to 100 scale. `12.0` is twelve percent. |
+| `ratio` | A dimensionless score or quotient. Sharpe, Sortino, profit factor, beta. |
+| `probability` | A likelihood in the closed interval 0 to 1. |
+| `statistic` | A dimensionless hypothesis test statistic. |
+| `count` | A number of items or events. |
+| `currency` | A money amount, used when trade pnl is declared in currency. |
+| `periods` | Elapsed input periods, possibly fractional. |
+| `years` | Elapsed years. |
+
+**Name rule for percentages.** Any metric whose name ends in `_pct`, and any
+output label ending in `_pct` or equal to `pct`, is on the 0 to 100 scale.
+Nothing else is. The affected metrics are `long_exposure_pct`,
+`short_exposure_pct`, `long_short_trade_pct` (`long_pct`, `short_pct`),
+`outlier_iqr` (`pct`), `outperforming_periods` (`pct`),
+`underperforming_periods` (`pct`), `tie_periods` (`pct`), and the
+`rolling_summary` `_pct` keys.
+
+**Shape rule.** `meta["units"]` is a single string when every part of the
+result shares one unit, including scalars, per strategy arrays, matrices, and
+arrays whose labels are dynamic (such as strategy names). When the outputs of
+one result carry different units, the value is a dict keyed by the
+`output_index` labels or, for dict valued results, by the value's own keys.
+Examples: `percentiles` maps each level to `fraction`, while
+`pnl_distribution` maps `skewness` to `ratio` and the pnl keys to the trade
+pnl unit.
+
+**Units resolved at call time.** Several metrics depend on their arguments.
+
+| Metric | Unit |
+|---|---|
+| `avg_win`, `avg_loss`, `expectancy`, `best_trade`, `worst_trade`, `trade_return_std`, `pnl_distribution`, and the `long_short_*` pnl breakdowns | `currency` when the trade input sets `pnl_unit="currency"`, otherwise `fraction` |
+| `longest_drawdown_duration` | `periods` by default, `years` with `units="years"` |
+| `block_bootstrap_ci` | the unit of its scalar `target_metric` |
+| `monte_carlo_distribution` | `fraction` for `equity`, `max_drawdown`, and `cagr`; `ratio` for `sharpe` |
+| `var` and `cvar` with `confidences` | `fraction` for every key |
+
+---
+
 ## 1. `core.returns` — Descriptive
 
 All tagged `("descriptive", "returns")`, backend `"vectorized"`.
@@ -1145,18 +1193,18 @@ Ratio of gross exposure to equity.
 
 ### 6.4 Long Exposure %
 
-$$\text{LE}\%_t = \sum_{i} w_{i,t} \cdot \mathbf{1}_{[w_{i,t} > 0]}$$
+$$\text{LE}\%_t = 100 \sum_{i} w_{i,t} \cdot \mathbf{1}_{[w_{i,t} > 0]}$$
 
-Fraction of gross exposure allocated long.
+Percent of gross exposure allocated long, on a 0 to 100 scale.
 
 **Citation:** CFA Institute, *GIPS Standards* (2020); also Bacon (2008,
 §11.3).
 
 ### 6.5 Short Exposure %
 
-$$\text{SE}\%_t = \sum_{i} |w_{i,t}| \cdot \mathbf{1}_{[w_{i,t} < 0]}$$
+$$\text{SE}\%_t = 100 \sum_{i} |w_{i,t}| \cdot \mathbf{1}_{[w_{i,t} < 0]}$$
 
-Fraction of gross exposure allocated short.
+Percent of gross exposure allocated short, on a 0 to 100 scale.
 
 **Citation:** As §6.4.
 
@@ -1563,10 +1611,10 @@ determines classification.
 
 ### 7.32 Long/Short Trade %
 
-$$p_{\text{long}} = \frac{N_{\text{long}}}{N},\quad
-p_{\text{short}} = \frac{N_{\text{short}}}{N}$$
+$$p_{\text{long}} = 100 \frac{N_{\text{long}}}{N},\quad
+p_{\text{short}} = 100 \frac{N_{\text{short}}}{N}$$
 
-Fraction of all trades opened long (short).
+Percent of all trades opened long (short), on a 0 to 100 scale.
 
 ### 7.33 Long/Short Winning/Losing Trades
 

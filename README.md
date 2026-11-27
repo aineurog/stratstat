@@ -44,8 +44,9 @@ metrics, one call shape, and the working shown on every number.
 - **More coverage.** 182 metrics across five input tiers (returns, benchmark,
   exposure, trades, compare). QuantStats exposes roughly 75.
 - **Provenance on every result.** Every `MetricResult` carries its name,
-  category, annualization factor, and the citation for its formula, so you can
-  reproduce a number and defend it.
+  category, annualization factor, machine readable units (a closed vocabulary,
+  with per output units when a result mixes scales), and the citation for its
+  formula, so you can reproduce a number and defend it.
 - **No engine lock in.** Pass numpy arrays, pandas objects, polars objects, or
   plain dicts. The core runs on numpy only, no scipy, so it works on a headless
   server.

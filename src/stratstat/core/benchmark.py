@@ -93,6 +93,7 @@ def _active_return_series(
 
 @register_metric(
     name="alpha",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -158,6 +159,7 @@ def alpha(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="beta",
+    units="ratio",
     requires="benchmark",
     category=("benchmark", "risk"),
     backend="vectorized",
@@ -190,6 +192,7 @@ def beta(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="r_squared",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -244,6 +247,7 @@ def r_squared(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="tracking_error",
+    units="fraction",
     requires="benchmark",
     category=("benchmark", "risk"),
     backend="vectorized",
@@ -278,6 +282,7 @@ def tracking_error(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="information_ratio",
+    units="ratio",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -319,6 +324,7 @@ def information_ratio(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="up_capture",
+    units="ratio",
     requires="benchmark",
     category=("benchmark", "capture"),
     backend="vectorized",
@@ -358,6 +364,7 @@ def up_capture(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="down_capture",
+    units="ratio",
     requires="benchmark",
     category=("benchmark", "capture"),
     backend="vectorized",
@@ -397,6 +404,7 @@ def down_capture(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="up_down_capture",
+    units="ratio",
     requires="benchmark",
     category=("benchmark", "capture"),
     backend="vectorized",
@@ -436,6 +444,7 @@ def up_down_capture(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="correlation",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -472,6 +481,7 @@ def correlation(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="active_return",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -508,6 +518,7 @@ def active_return(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="batting_average",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -544,6 +555,7 @@ def batting_average(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="treynor_ratio",
+    units="ratio",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -590,6 +602,7 @@ def treynor_ratio(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="outperformance",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -625,6 +638,7 @@ def outperformance(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="outperformance_ratio",
+    units="ratio",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -702,6 +716,10 @@ def _period_result(
 
 @register_metric(
     name="underperforming_periods",
+    units={
+        "count": "count",
+        "pct": "percent",
+    },
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -720,6 +738,10 @@ def underperforming_periods(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="outperforming_periods",
+    units={
+        "count": "count",
+        "pct": "percent",
+    },
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -738,6 +760,10 @@ def outperforming_periods(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="tie_periods",
+    units={
+        "count": "count",
+        "pct": "percent",
+    },
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -760,6 +786,7 @@ def tie_periods(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="max_outperformance",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -795,6 +822,7 @@ def max_outperformance(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="max_underperformance",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -833,6 +861,7 @@ def max_underperformance(inp: BenchmarkInput) -> MetricResult:
 
 @register_metric(
     name="benchmark_volatility",
+    units="fraction",
     requires="benchmark",
     category=("benchmark", "risk"),
     backend="vectorized",
@@ -867,6 +896,7 @@ _REF_RANK_IC = "Spearman (1904); standard rank-based information coefficient."
 
 @register_metric(
     name="information_coefficient",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",
@@ -948,6 +978,7 @@ _REF_DIR_CONSISTENCY = (
 
 @register_metric(
     name="directional_consistency",
+    units="fraction",
     requires="benchmark",
     category=("benchmark",),
     backend="vectorized",

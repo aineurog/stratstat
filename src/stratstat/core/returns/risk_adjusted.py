@@ -35,6 +35,7 @@ _SHARPE_REF = (
 
 @register_metric(
     name="sharpe_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -111,6 +112,7 @@ _SORTINO_REF = (
 
 @register_metric(
     name="sortino_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -207,6 +209,7 @@ _CALMAR_REF = "Young (1991), 'Calmar Ratio: A Smoother Tool,' Futures, 20(10)"
 
 @register_metric(
     name="calmar_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -269,6 +272,7 @@ _OMEGA_REF = "Keating & Shadwick (2002), 'A Universal Performance Measure,' JPM,
 
 @register_metric(
     name="omega_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -331,6 +335,7 @@ _STERLING_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd e
 
 @register_metric(
     name="sterling_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -411,6 +416,7 @@ _BURKE_REF = (
 
 @register_metric(
     name="burke_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -479,6 +485,7 @@ _KAPPA3_REF = (
 
 @register_metric(
     name="kappa_3",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -540,6 +547,7 @@ _MARTIN_REF = (
 
 @register_metric(
     name="martin_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -601,6 +609,7 @@ _GPR_REF = "Bacon (2008, Practical Portfolio Performance Measurement, 2nd ed., S
 
 @register_metric(
     name="gain_to_pain_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -656,6 +665,7 @@ _PAIN_RATIO_REF = "Zephyr Associates"
 
 @register_metric(
     name="pain_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -717,6 +727,7 @@ _RECOVERY_FACTOR_REF = "Industry convention"
 
 @register_metric(
     name="recovery_factor",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -775,6 +786,7 @@ _K_RATIO_REF = "Kestner (1996), revised 2003"
 
 @register_metric(
     name="k_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -888,6 +900,7 @@ _SERENITY_REF = "Industry metric; used by PortfolioMetrics"
 
 @register_metric(
     name="serenity_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -964,6 +977,7 @@ _UPI_REF = "Martin & McCann (1989, 'The Investor's Guide to Fidelity Funds')"
 
 @register_metric(
     name="upi",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -1038,6 +1052,7 @@ _MOD_SHARPE_REF = "Gregoriou & Gueyie (2003)"
 
 @register_metric(
     name="modified_sharpe_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -1117,6 +1132,7 @@ _UPR_REF = "Sortino, van der Meer & Plantinga (1999)"
 
 @register_metric(
     name="upside_potential_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -1184,6 +1200,7 @@ _RISK_RETURN_REF = "Industry convention"
 
 @register_metric(
     name="risk_return_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -1249,6 +1266,7 @@ _ROYS_SAFETY_FIRST_REF = (
 
 @register_metric(
     name="roys_safety_first",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -1348,6 +1366,7 @@ def _autocorr_penalty_col(col: NDArray[np.floating]) -> float:
 
 @register_metric(
     name="autocorr_penalty",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -1396,6 +1415,7 @@ def autocorr_penalty(input_data: ReturnsInput) -> MetricResult:
 
 @register_metric(
     name="smart_sharpe",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -1453,6 +1473,7 @@ def smart_sharpe(
 
 @register_metric(
     name="smart_sortino",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -1519,6 +1540,7 @@ _ADJ_SORTINO_REF = (
 
 @register_metric(
     name="adjusted_sortino_ratio",
+    units="ratio",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
@@ -1578,6 +1600,7 @@ _RAR_REF = "QuantStats-compatible convention; no independent academic source ide
 
 @register_metric(
     name="rar",
+    units="fraction",
     requires="returns",
     category=("risk_adjusted", "returns"),
     backend="vectorized",
