@@ -106,6 +106,19 @@ def _max_consecutive(mask: NDArray[np.bool_]) -> int:
     return int(np.max(ends - starts))
 
 
+def _current_consecutive(mask: NDArray[np.bool_]) -> int:
+    """Length of the run of ``True`` values at the end of *mask*.
+
+    Returns 0 if the last value is ``False`` or the mask is empty.
+    """
+    count = 0
+    for value in mask[::-1]:
+        if not value:
+            break
+        count += 1
+    return count
+
+
 # ===================================================================
 # §7.1  Total Trades
 # ===================================================================
@@ -562,6 +575,54 @@ def max_consecutive_losses(inp: TradeInput) -> MetricResult:
         category=("trades",),
         periods_per_year=inp.periods_per_year,
         meta={"ref": _REF_SCHWAGER},
+    )
+
+
+# ===================================================================
+# §7.38  Consecutive Trade Win/Loss Streaks
+# ===================================================================
+
+
+@register_metric(
+    name="consecutive_trade_wins_losses",
+    requires="trades",
+    category=("trades",),
+    backend="sequential",
+    ref=_REF_SCHWAGER,
+)
+def consecutive_trade_wins_losses(inp: TradeInput) -> MetricResult:
+    r"""Maximum and current streaks of consecutive winning/losing trades.
+
+    A win is a trade with ``pnl > 0`` and a loss is a trade with ``pnl < 0``.
+    A zero PnL trade, like a missing value, is neither and breaks all streaks.
+    Current streaks count backward from the most recent trade. An empty trade
+    log returns zeros for every count.
+
+    Returns:
+        MetricResult whose value is a dict with keys ``max_win_streak``,
+        ``max_loss_streak``, ``current_win_streak``, and
+        ``current_loss_streak``.
+    """
+    pnl = inp.pnl
+    win_mask = _win_mask(pnl)
+    loss_mask = _loss_mask(pnl)
+
+    value = {
+        "max_win_streak": float(_max_consecutive(win_mask)),
+        "max_loss_streak": float(_max_consecutive(loss_mask)),
+        "current_win_streak": float(_current_consecutive(win_mask)),
+        "current_loss_streak": float(_current_consecutive(loss_mask)),
+    }
+
+    return MetricResult(
+        name="consecutive_trade_wins_losses",
+        value=value,
+        category=("trades",),
+        periods_per_year=inp.periods_per_year,
+        meta={
+            "ref": _REF_SCHWAGER,
+            "output_index": list(value),
+        },
     )
 
 

@@ -348,6 +348,53 @@ class TestVaR:
         result = var(inp, method="cornish_fisher", confidence=0.95)
         assert np.isnan(result.value)
 
+    def test_confidences_sequence(self, sample_input):
+        """A sequence returns a dict keyed by confidence label."""
+        result = var(sample_input, method="historical", confidences=[0.95, 0.99])
+        assert isinstance(result.value, dict)
+        assert set(result.value) == {"var_95", "var_99"}
+        assert result.meta["output_index"] == ["var_95", "var_99"]
+        assert result.meta["confidences"] == [0.95, 0.99]
+        expected_95 = var(sample_input, method="historical", confidence=0.95).value
+        expected_99 = var(sample_input, method="historical", confidence=0.99).value
+        assert result.value["var_95"] == pytest.approx(expected_95)
+        assert result.value["var_99"] == pytest.approx(expected_99)
+
+    def test_confidences_fractional_label(self, sample_input):
+        """Non-integer percentages keep their decimal label."""
+        result = var(sample_input, confidences=[0.975])
+        assert set(result.value) == {"var_97.5"}
+
+    def test_confidences_multi_strategy(self):
+        """Multi-strategy sequences return one array per confidence level."""
+        r = np.column_stack(
+            [
+                [0.01, -0.02, 0.015, -0.01, 0.005],
+                [0.02, -0.01, 0.01, -0.03, 0.015],
+            ]
+        )
+        result = var(ReturnsInput(r), confidences=[0.80, 0.95])
+        assert result.value["var_95"].shape == (2,)
+        assert result.value["var_95"][0] == pytest.approx(
+            var(ReturnsInput(r[:, 0]), confidence=0.95).value
+        )
+
+    def test_confidences_and_confidence_conflict(self, sample_input):
+        with pytest.raises(ValueError, match="either confidence or confidences"):
+            var(sample_input, confidence=0.95, confidences=[0.99])
+
+    def test_confidences_empty(self, sample_input):
+        with pytest.raises(ValueError, match="must not be empty"):
+            var(sample_input, confidences=[])
+
+    def test_confidences_out_of_range(self, sample_input):
+        with pytest.raises(ValueError, match="in \\(0, 1\\)"):
+            var(sample_input, confidences=[0.95, 1.5])
+
+    def test_confidences_duplicate_labels(self, sample_input):
+        with pytest.raises(ValueError, match="distinct"):
+            var(sample_input, confidences=[0.95, 0.9500000001])
+
 
 # ---------------------------------------------------------------------------
 # 2.10 CVaR / Expected Shortfall
@@ -366,6 +413,32 @@ class TestCVaR:
         """Parametric CVaR for known data."""
         result = cvar(sample_input, method="parametric", confidence=0.95)
         assert result.value > 0.0
+
+    def test_confidences_sequence(self, sample_input):
+        """A sequence returns a dict keyed by confidence label."""
+        result = cvar(sample_input, method="historical", confidences=[0.95, 0.99])
+        assert isinstance(result.value, dict)
+        assert set(result.value) == {"cvar_95", "cvar_99"}
+        assert result.meta["output_index"] == ["cvar_95", "cvar_99"]
+        expected_95 = cvar(sample_input, method="historical", confidence=0.95).value
+        expected_99 = cvar(sample_input, method="historical", confidence=0.99).value
+        assert result.value["cvar_95"] == pytest.approx(expected_95)
+        assert result.value["cvar_99"] == pytest.approx(expected_99)
+
+    def test_confidences_multi_strategy(self):
+        """Multi-strategy sequences return one array per confidence level."""
+        r = np.column_stack(
+            [
+                [0.01, -0.02, 0.015, -0.01, 0.005],
+                [0.02, -0.01, 0.01, -0.03, 0.015],
+            ]
+        )
+        result = cvar(ReturnsInput(r), confidences=[0.80, 0.95])
+        assert result.value["cvar_95"].shape == (2,)
+
+    def test_confidences_and_confidence_conflict(self, sample_input):
+        with pytest.raises(ValueError, match="either confidence or confidences"):
+            cvar(sample_input, confidence=0.95, confidences=[0.99])
 
 
 # ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 """Tests for trade-tier metrics.
 
-Covers all 37 registered trade metrics, edge cases, input types,
+Covers all 38 registered trade metrics, edge cases, input types,
 and registry integration.
 """
 
@@ -595,6 +595,82 @@ class TestMaxConsecutiveLosses:
 
         result = _compute_one(inp, "max_consecutive_losses")
         assert result.value == 5
+
+
+# ===================================================================
+# §7.38  Consecutive Trade Wins / Losses (max + current)
+# ===================================================================
+
+
+class TestConsecutiveTradeWinsLosses:
+    def test_known_value(self, inp_basic):
+        from stratstat.registry import _compute_one
+
+        result = _compute_one(inp_basic, "consecutive_trade_wins_losses")
+        # pnl alternates win/loss, ending on a loss (index 9).
+        assert result.value == {
+            "max_win_streak": 1.0,
+            "max_loss_streak": 1.0,
+            "current_win_streak": 0.0,
+            "current_loss_streak": 1.0,
+        }
+        assert result.meta["output_index"] == [
+            "max_win_streak",
+            "max_loss_streak",
+            "current_win_streak",
+            "current_loss_streak",
+        ]
+
+    def test_current_streak_at_end(self):
+        inp = TradeInput(
+            trades={"pnl": [0.02, 0.03, 0.01, -0.01, 0.04, 0.05, 0.02]}
+        )
+        from stratstat.registry import _compute_one
+
+        result = _compute_one(inp, "consecutive_trade_wins_losses")
+        assert result.value["max_win_streak"] == 3.0
+        assert result.value["max_loss_streak"] == 1.0
+        assert result.value["current_win_streak"] == 3.0
+        assert result.value["current_loss_streak"] == 0.0
+
+    def test_current_loss_streak(self):
+        inp = TradeInput(trades={"pnl": [0.02, -0.01, -0.02, -0.03]})
+        from stratstat.registry import _compute_one
+
+        result = _compute_one(inp, "consecutive_trade_wins_losses")
+        assert result.value["max_loss_streak"] == 3.0
+        assert result.value["current_loss_streak"] == 3.0
+        assert result.value["current_win_streak"] == 0.0
+
+    def test_zero_pnl_breaks_streak(self):
+        inp = TradeInput(trades={"pnl": [0.02, 0.0, 0.03]})
+        from stratstat.registry import _compute_one
+
+        result = _compute_one(inp, "consecutive_trade_wins_losses")
+        assert result.value["max_win_streak"] == 1.0
+        assert result.value["current_win_streak"] == 1.0
+        assert result.value["max_loss_streak"] == 0.0
+        assert result.value["current_loss_streak"] == 0.0
+
+    def test_all_wins(self, win_only_trades):
+        inp = TradeInput(trades=win_only_trades)
+        from stratstat.registry import _compute_one
+
+        result = _compute_one(inp, "consecutive_trade_wins_losses")
+        assert result.value["max_win_streak"] == 5.0
+        assert result.value["current_win_streak"] == 5.0
+        assert result.value["max_loss_streak"] == 0.0
+
+    def test_empty(self, inp_empty):
+        from stratstat.registry import _compute_one
+
+        result = _compute_one(inp_empty, "consecutive_trade_wins_losses")
+        assert result.value == {
+            "max_win_streak": 0.0,
+            "max_loss_streak": 0.0,
+            "current_win_streak": 0.0,
+            "current_loss_streak": 0.0,
+        }
 
 
 # ===================================================================
@@ -1714,7 +1790,7 @@ class TestRegistryIntegration:
 
         metrics = list_metrics(requires="trades")
         names = {m["name"] for m in metrics}
-        assert len(names) == 37
+        assert len(names) == 38
 
     def test_compute_single_auto_wrap(self, simple_trades_dict):
         from stratstat import compute

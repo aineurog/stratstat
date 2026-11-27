@@ -5,7 +5,7 @@ StratStat
 ``empyrical``, ``pyfolio``, and ``QuantStats`` with more metrics, a cleaner
 API, and faster computation.
 
-StratStat computes 176 statistics across five input tiers. Give it a return
+StratStat computes 182 statistics across five input tiers. Give it a return
 series, a trade log, positions, a benchmark, or several strategies, and it
 returns typed results with the formula and its citation attached to every
 number.
@@ -17,7 +17,7 @@ API may change before 1.0.
 Features at a glance
 --------------------
 
-- **176 metrics** across 8 statistical categories
+- **182 metrics** across 8 statistical categories
 - **Vectorized** batch computation across many strategies in one pass
 - **Flexible input** for numpy, pandas, and polars
 - **Standardized output** where every call returns ``MetricResult`` or

@@ -37,9 +37,12 @@ from stratstat.core.returns.descriptive import (
     period_payoff_ratio,
     period_profit_factor,
     positive_period_ratio,
+    raw_kurtosis,
     return_range,
+    rolling_summary,
     skewness,
     stability,
+    standard_deviation,
     variance,
     worst_period,
 )
@@ -464,6 +467,43 @@ class TestExcessKurtosis:
         assert result.value == pytest.approx(expected, rel=1e-12)
 
 
+class TestRawKurtosis:
+    def test_equals_excess_plus_three(self, sample_input_no_pp):
+        """Raw kurtosis is the excess kurtosis plus 3."""
+        raw = raw_kurtosis(sample_input_no_pp)
+        excess = excess_kurtosis(sample_input_no_pp)
+        assert raw.value == pytest.approx(excess.value + 3.0)
+        assert raw.meta["fisher"] is False
+        assert raw.meta["bias_corrected"] is True
+
+    def test_normal_like_returns(self):
+        """Normal data has raw kurtosis near 3."""
+        rng = np.random.default_rng(12345)
+        inp = ReturnsInput(rng.normal(0.001, 0.02, size=1000))
+        assert abs(raw_kurtosis(inp).value - 3.0) < 1.0
+
+    def test_insufficient_data(self):
+        inp = ReturnsInput(np.array([0.01, 0.02, -0.01]))
+        assert np.isnan(raw_kurtosis(inp).value)
+
+    def test_constant_returns(self):
+        inp = ReturnsInput(np.full(10, 0.01))
+        assert np.isnan(raw_kurtosis(inp).value)
+
+    def test_multi_strategy(self):
+        multi = np.column_stack(
+            [
+                [0.01, -0.02, 0.015, 0.03, -0.01, 0.005],
+                [0.0, 0.01, -0.01, 0.02, -0.005, 0.0],
+            ]
+        )
+        inp = ReturnsInput(multi)
+        result = raw_kurtosis(inp)
+        assert result.value.shape == (2,)
+        excess = excess_kurtosis(inp).value
+        np.testing.assert_allclose(result.value, excess + 3.0)
+
+
 # ---------------------------------------------------------------------------
 # 1.8 Best Period / 1.9 Worst Period
 # Reference: Bacon (2008, Practical Portfolio Perf. Measurement, 2nd ed., Sec. 3.10)
@@ -681,6 +721,32 @@ class TestVariance:
         assert result.value == pytest.approx(expected)
 
 
+class TestStandardDeviation:
+    def test_known_value(self, sample_input_no_pp):
+        r = sample_input_no_pp.values.squeeze()
+        result = standard_deviation(sample_input_no_pp)
+        assert result.value == pytest.approx(np.std(r, ddof=1))
+        assert result.meta["ddof"] == 1
+        assert result.meta["annualized"] is False
+
+    def test_is_sqrt_variance(self, sample_input_no_pp):
+        expected = np.sqrt(variance(sample_input_no_pp).value)
+        assert standard_deviation(sample_input_no_pp).value == pytest.approx(expected)
+
+    def test_constant_returns(self):
+        inp = ReturnsInput(np.full(5, 0.02))
+        assert standard_deviation(inp).value == 0.0
+
+    def test_single_observation(self):
+        inp = ReturnsInput(np.array([0.01]))
+        assert np.isnan(standard_deviation(inp).value)
+
+    def test_nan_handling(self):
+        r = np.array([0.01, np.nan, -0.02, 0.015])
+        expected = np.std(r[~np.isnan(r)], ddof=1)
+        assert standard_deviation(ReturnsInput(r)).value == pytest.approx(expected)
+
+
 # ---------------------------------------------------------------------------
 # 1.13 Return Range
 # Reference: Bacon (2008, Practical Portfolio Perf. Measurement, 2nd ed., Sec. 3.10)
@@ -840,10 +906,17 @@ class TestOutlierIQR:
 
         result = outlier_iqr(sample_input_no_pp)
         assert result.name == "outlier_iqr"
-        # Value is ndarray([count, percentage]) per output_index in meta
+        # Value is ndarray([count, pct, lower_bound, upper_bound]) per output_index.
         assert result.value[0] == expected_count
         assert result.value[1] == pytest.approx(expected_pct)
-        assert result.meta["output_index"] == ["count", "percentage"]
+        assert result.value[2] == pytest.approx(lower)
+        assert result.value[3] == pytest.approx(upper)
+        assert result.meta["output_index"] == [
+            "count",
+            "pct",
+            "lower_bound",
+            "upper_bound",
+        ]
 
     def test_no_outliers(self):
         """Tight symmetric data: no outliers."""
@@ -872,7 +945,14 @@ class TestOutlierIQR:
         inp = ReturnsInput(multi)
         result = outlier_iqr(inp)
         assert isinstance(result.value, np.ndarray)
-        assert result.value.shape == (2, 2)
+        assert result.value.shape == (4, 2)
+        # Bounds are below/above Q1/Q3 by 1.5 * IQR for each strategy.
+        for col in range(2):
+            r = multi[:, col]
+            q1, q3 = np.percentile(r, 25), np.percentile(r, 75)
+            iqr = q3 - q1
+            assert result.value[2, col] == pytest.approx(q1 - 1.5 * iqr)
+            assert result.value[3, col] == pytest.approx(q3 + 1.5 * iqr)
 
     def test_nan_handling(self):
         """NaN values are excluded from outlier detection."""
@@ -1050,7 +1130,7 @@ class TestAllZeroReturns:
 
 class TestRegistryIntegration:
     def test_all_metrics_registered(self):
-        """All 27 descriptive metrics appear in the registry."""
+        """All 30 descriptive metrics appear in the registry."""
         from stratstat.registry import list_metrics
 
         desc_metrics = list_metrics(requires="returns", category="descriptive")
@@ -1063,12 +1143,14 @@ class TestRegistryIntegration:
             "geometric_mean_return",
             "skewness",
             "excess_kurtosis",
+            "raw_kurtosis",
             "best_period",
             "worst_period",
             "positive_period_ratio",
             "negative_period_ratio",
             "autocorrelation",
             "variance",
+            "standard_deviation",
             "return_range",
             "percentiles",
             "coefficient_of_variation",
@@ -1083,6 +1165,7 @@ class TestRegistryIntegration:
             "period_profit_factor",
             "period_payoff_ratio",
             "period_kelly_criterion",
+            "rolling_summary",
         }
         assert names == expected
 
@@ -1095,11 +1178,16 @@ class TestRegistryIntegration:
         assert isinstance(result.value, float)
 
     def test_compute_all_descriptive(self, sample_input):
-        """compute_all with category='descriptive' returns all 27 metrics."""
+        """compute_all with category='descriptive' runs all applicable metrics.
+
+        The 10-period fixture is shorter than the default rolling window, so
+        rolling_summary is recorded as skipped and 29 of 30 metrics return.
+        """
         from stratstat import compute_all
 
         result_set = compute_all(returns=sample_input, category="descriptive")
-        assert len(result_set) == 27
+        assert len(result_set) == 29
+        assert "rolling_summary" in result_set.meta["skipped"]
         names = {r.name for r in result_set}
         assert "cagr" in names
         assert "skewness" in names
@@ -1566,6 +1654,130 @@ class TestPeriodKellyCriterion:
         returns = np.zeros(5)
         result = period_kelly_criterion(ReturnsInput(returns))
         assert np.isnan(result.value)
+
+
+class TestRollingSummary:
+    _KEYS = {
+        "rolling_return_mean_pct",
+        "rolling_return_std_pct",
+        "rolling_volatility_mean_pct",
+        "rolling_volatility_std_pct",
+        "rolling_sharpe_mean",
+        "rolling_sharpe_std",
+        "rolling_max_drawdown_mean_pct",
+        "rolling_max_drawdown_std_pct",
+        "volatility_of_volatility",
+        "return_consistency",
+        "sharpe_consistency",
+        "trend_strength",
+        "rolling_window_size",
+        "rolling_periods_count",
+    }
+
+    def _expected(self, r, window, ppy, rf=0.0):
+        from stratstat.inputs import deannualize_rf
+
+        p = float(ppy)
+        rf_period = deannualize_rf(rf, ppy)
+        k = len(r) - window + 1
+        mean = np.array([r[i : i + window].mean() for i in range(k)])
+        std = np.array([r[i : i + window].std(ddof=1) for i in range(k)])
+        ann_ret = mean * p
+        ann_vol = std * np.sqrt(p)
+        sharpe = (mean - rf_period) / std * np.sqrt(p)
+
+        equity = np.cumprod(1.0 + r)
+        mdd = np.empty(k)
+        for i in range(k):
+            w_eq = equity[i : i + window]
+            peak = np.maximum.accumulate(w_eq)
+            mdd[i] = ((w_eq - peak) / peak).min() * 100.0
+
+        equity_full = np.concatenate([[1.0], equity])
+        time_index = np.arange(len(r) + 1, dtype=float)
+        slope = np.polyfit(time_index, equity_full, 1)[0]
+
+        return {
+            "rolling_return_mean_pct": ann_ret.mean() * 100.0,
+            "rolling_return_std_pct": ann_ret.std(ddof=1) * 100.0,
+            "rolling_volatility_mean_pct": ann_vol.mean() * 100.0,
+            "rolling_volatility_std_pct": ann_vol.std(ddof=1) * 100.0,
+            "rolling_sharpe_mean": sharpe.mean(),
+            "rolling_sharpe_std": sharpe.std(ddof=1),
+            "rolling_max_drawdown_mean_pct": mdd.mean(),
+            "rolling_max_drawdown_std_pct": mdd.std(ddof=1),
+            "volatility_of_volatility": ann_vol.std(ddof=1) / ann_vol.mean(),
+            "return_consistency": 1.0 - ann_ret.std(ddof=1) / abs(ann_ret.mean()),
+            "sharpe_consistency": 1.0 - sharpe.std(ddof=1) / abs(sharpe.mean()),
+            "trend_strength": slope / 1.0 * len(r),
+        }
+
+    def test_known_values(self, sample_returns, daily_pp):
+        window = 5
+        inp = ReturnsInput(sample_returns, periods_per_year=daily_pp)
+        result = rolling_summary(inp, window=window)
+
+        assert set(result.value) == self._KEYS
+        assert result.value["rolling_window_size"] == window
+        assert result.value["rolling_periods_count"] == len(sample_returns) - window + 1
+
+        expected = self._expected(sample_returns, window, daily_pp)
+        for key, value in expected.items():
+            assert result.value[key] == pytest.approx(value, rel=1e-10), key
+
+        assert result.meta["window"] == window
+        assert result.meta["ddof"] == 1
+        assert result.meta["annualized"] is True
+
+    def test_rf_affects_sharpe(self, sample_returns, daily_pp):
+        inp = ReturnsInput(sample_returns, periods_per_year=daily_pp)
+        rf = 0.05
+        result = rolling_summary(inp, window=4, rf=rf)
+        expected = self._expected(sample_returns, 4, daily_pp, rf=rf)
+        assert result.value["rolling_sharpe_mean"] == pytest.approx(
+            expected["rolling_sharpe_mean"], rel=1e-10
+        )
+        assert result.meta["rf"] == rf
+
+    def test_multi_strategy(self, daily_pp):
+        multi = np.column_stack(
+            [
+                [0.01, -0.02, 0.03, -0.01, 0.005, 0.02, -0.01, 0.01, 0.0, 0.015],
+                [0.02, -0.01, 0.01, -0.03, 0.015, 0.005, -0.02, 0.02, 0.01, -0.005],
+            ]
+        )
+        result = rolling_summary(ReturnsInput(multi, periods_per_year=daily_pp), window=4)
+        for key in self._KEYS - {
+            "rolling_window_size",
+            "rolling_periods_count",
+        }:
+            assert result.value[key].shape == (2,), key
+            assert result.value[key][0] == pytest.approx(
+                rolling_summary(
+                    ReturnsInput(multi[:, 0], periods_per_year=daily_pp), window=4
+                ).value[key],
+                rel=1e-10,
+            ), key
+
+    def test_short_series_skipped(self, daily_pp):
+        from stratstat.exceptions import MetricNotApplicableError
+
+        inp = ReturnsInput(np.full(9, 0.01), periods_per_year=daily_pp)
+        with pytest.raises(MetricNotApplicableError, match="at least 30"):
+            rolling_summary(inp)
+
+    def test_defaults_periods_per_year_to_252(self, sample_returns):
+        result = rolling_summary(ReturnsInput(sample_returns), window=5)
+        assert result.periods_per_year == 252
+
+    def test_output_index_matches_keys(self, sample_input):
+        result = rolling_summary(sample_input, window=5)
+        assert result.meta["output_index"] == list(result.value)
+
+    def test_window_validation(self, sample_input):
+        for bad in (1, 0, -3, 4.5, True):
+            with pytest.raises(ValueError, match="window"):
+                rolling_summary(sample_input, window=bad)
 
 
 # ---------------------------------------------------------------------------

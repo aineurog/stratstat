@@ -13,6 +13,7 @@ drawdown walks are "sequential".
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TypedDict
 
 import numpy as np
@@ -884,6 +885,30 @@ def upside_deviation(input_data: ReturnsInput, mar: float = 0.0) -> MetricResult
 _VAR_REF = "Litterman (1996); Zangari (1996); Jorion (2006, Value at Risk, 3rd ed., Sec. 5.2)"
 
 
+def _confidence_label(confidence: float) -> str:
+    """Format a confidence level as a compact percentage label."""
+    percent = 100.0 * confidence
+    if abs(percent - round(percent)) < 1e-9:
+        return str(int(round(percent)))
+    return f"{percent:g}"
+
+
+def _validate_confidences(confidences: Sequence[float]) -> list[float]:
+    """Validate a confidence sequence, returning it as a list of floats."""
+    seq = [float(c) for c in confidences]
+    if not seq:
+        raise ValueError("confidences must not be empty")
+    for c in seq:
+        if not 0.0 < c < 1.0:
+            raise ValueError(f"each confidence must be in (0, 1), got {c}")
+    labels = [_confidence_label(c) for c in seq]
+    if len(set(labels)) != len(labels):
+        raise ValueError(
+            "confidences must be distinct after formatting as percentages"
+        )
+    return seq
+
+
 def _var_historical(r: NDArray[np.floating], confidence: float) -> NDArray[np.floating]:
     """Historical VaR: negative of the alpha-quantile of returns."""
     alpha = 1.0 - confidence
@@ -938,6 +963,19 @@ def _var_cornish_fisher(r: NDArray[np.floating], confidence: float) -> NDArray[n
     return var_arr
 
 
+def _var_array(
+    r: NDArray[np.floating],
+    method: str,
+    confidence: float,
+) -> NDArray[np.floating]:
+    """Dispatch to the requested VaR estimator."""
+    if method == "historical":
+        return _var_historical(r, confidence)
+    if method == "parametric":
+        return _var_parametric(r, confidence)
+    return _var_cornish_fisher(r, confidence)
+
+
 @register_metric(
     name="var",
     requires="returns",
@@ -949,6 +987,7 @@ def var(
     input_data: ReturnsInput,
     method: str | None = None,
     confidence: float | None = None,
+    confidences: Sequence[float] | None = None,
 ) -> MetricResult:
     """Value at Risk — loss threshold at a given confidence level.
 
@@ -959,6 +998,11 @@ def var(
     - ``"cornish_fisher"``: parametric with Cornish-Fisher expansion adjusting
       for skewness and excess kurtosis.
 
+    Pass a scalar ``confidence`` for one value, or a sequence ``confidences``
+    for several at once. A sequence returns a dict keyed ``var_95``,
+    ``var_99``, and so on, with values that are floats for a single strategy
+    and arrays for several.
+
     Args:
         input_data: A ``ReturnsInput``.
         method: Estimation method (``"historical"``, ``"parametric"``,
@@ -966,28 +1010,55 @@ def var(
             ``stratstat.set_default("var", "method=...")``.
         confidence: Confidence level, default 0.95 (95 % VaR). Overridden by a
             session default set via ``stratstat.set_default("var", "confidence=...")``.
+        confidences: Sequence of confidence levels. Mutually exclusive with an
+            explicit ``confidence`` argument.
 
     Returns:
-        MetricResult with VaR (positive float = loss magnitude).
+        MetricResult with VaR (positive float = loss magnitude). When
+        ``confidences`` is given, the value is a dict keyed by confidence.
+
+    Raises:
+        ValueError: If both ``confidence`` and ``confidences`` are passed, a
+            confidence is outside ``(0, 1)``, the sequence is empty, or two
+            levels format to the same percentage label.
     """
     method = resolve_convention(method, "var", "method", "historical")
-    confidence = resolve_convention(confidence, "var", "confidence", 0.95)
 
     if method not in ("historical", "parametric", "cornish_fisher"):
         raise ValueError(
             f"method must be 'historical', 'parametric', or 'cornish_fisher', got {method!r}"
         )
-    if not 0.0 < confidence < 1.0:
-        raise ValueError(f"confidence must be in (0, 1), got {confidence}")
 
     r = input_data.values
 
-    if method == "historical":
-        arr = _var_historical(r, confidence)
-    elif method == "parametric":
-        arr = _var_parametric(r, confidence)
-    else:  # cornish_fisher
-        arr = _var_cornish_fisher(r, confidence)
+    if confidences is not None:
+        if confidence is not None:
+            raise ValueError("pass either confidence or confidences, not both")
+        seq = _validate_confidences(confidences)
+        values: dict[str, float | NDArray[np.floating]] = {}
+        for level in seq:
+            arr = _var_array(r, method, level)
+            values[f"var_{_confidence_label(level)}"] = (
+                float(arr[0]) if input_data.is_single else arr
+            )
+        return MetricResult(
+            name="var",
+            value=values,
+            category=("risk", "returns"),
+            periods_per_year=input_data.periods_per_year,
+            meta={
+                "ref": _VAR_REF,
+                "method": method,
+                "confidences": seq,
+                "output_index": list(values),
+            },
+        )
+
+    confidence = resolve_convention(confidence, "var", "confidence", 0.95)
+    if not 0.0 < confidence < 1.0:
+        raise ValueError(f"confidence must be in (0, 1), got {confidence}")
+
+    arr = _var_array(r, method, confidence)
 
     value: float | NDArray[np.floating]
     value = float(arr[0]) if input_data.is_single else arr
@@ -1108,6 +1179,17 @@ def _cvar_parametric(r: NDArray[np.floating], confidence: float) -> NDArray[np.f
     return np.asarray(-(mean - std * phi_z / alpha), dtype=np.float64)
 
 
+def _cvar_array(
+    r: NDArray[np.floating],
+    method: str,
+    confidence: float,
+) -> NDArray[np.floating]:
+    """Dispatch to the requested CVaR estimator."""
+    if method == "historical":
+        return _cvar_historical(r, confidence)
+    return _cvar_parametric(r, confidence)
+
+
 @register_metric(
     name="cvar",
     requires="returns",
@@ -1119,6 +1201,7 @@ def cvar(
     input_data: ReturnsInput,
     method: str | None = None,
     confidence: float | None = None,
+    confidences: Sequence[float] | None = None,
 ) -> MetricResult:
     """Conditional Value at Risk (Expected Shortfall).
 
@@ -1127,30 +1210,64 @@ def cvar(
     - ``"historical"`` (default): mean of returns below the empirical VaR threshold.
     - ``"parametric"``: assumes normality, ES = -(mean - std * phi(z_alpha) / alpha).
 
+    Pass a scalar ``confidence`` for one value, or a sequence ``confidences``
+    for several at once. A sequence returns a dict keyed ``cvar_95``,
+    ``cvar_99``, and so on, with values that are floats for a single strategy
+    and arrays for several.
+
     Args:
         input_data: A ``ReturnsInput``.
         method: ``"historical"`` or ``"parametric"``. Overridden by a session
             default set via ``stratstat.set_default("cvar", "method=...")``.
         confidence: Confidence level, default 0.95. Overridden by a session
             default set via ``stratstat.set_default("cvar", "confidence=...")``.
+        confidences: Sequence of confidence levels. Mutually exclusive with an
+            explicit ``confidence`` argument.
 
     Returns:
         MetricResult with CVaR (positive float = expected loss beyond VaR).
+        When ``confidences`` is given, the value is a dict keyed by confidence.
+
+    Raises:
+        ValueError: If both ``confidence`` and ``confidences`` are passed, a
+            confidence is outside ``(0, 1)``, the sequence is empty, or two
+            levels format to the same percentage label.
     """
     method = resolve_convention(method, "cvar", "method", "historical")
-    confidence = resolve_convention(confidence, "cvar", "confidence", 0.95)
 
     if method not in ("historical", "parametric"):
         raise ValueError(f"method must be 'historical' or 'parametric', got {method!r}")
-    if not 0.0 < confidence < 1.0:
-        raise ValueError(f"confidence must be in (0, 1), got {confidence}")
 
     r = input_data.values
 
-    if method == "historical":
-        arr = _cvar_historical(r, confidence)
-    else:
-        arr = _cvar_parametric(r, confidence)
+    if confidences is not None:
+        if confidence is not None:
+            raise ValueError("pass either confidence or confidences, not both")
+        seq = _validate_confidences(confidences)
+        values: dict[str, float | NDArray[np.floating]] = {}
+        for level in seq:
+            arr = _cvar_array(r, method, level)
+            values[f"cvar_{_confidence_label(level)}"] = (
+                float(arr[0]) if input_data.is_single else arr
+            )
+        return MetricResult(
+            name="cvar",
+            value=values,
+            category=("risk", "returns"),
+            periods_per_year=input_data.periods_per_year,
+            meta={
+                "ref": _CVAR_REF,
+                "method": method,
+                "confidences": seq,
+                "output_index": list(values),
+            },
+        )
+
+    confidence = resolve_convention(confidence, "cvar", "confidence", 0.95)
+    if not 0.0 < confidence < 1.0:
+        raise ValueError(f"confidence must be in (0, 1), got {confidence}")
+
+    arr = _cvar_array(r, method, confidence)
 
     value: float | NDArray[np.floating]
     value = float(arr[0]) if input_data.is_single else arr

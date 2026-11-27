@@ -1,7 +1,7 @@
 Metric Inventory
 ================
 
-StratStat ships **176 registered metrics** across 8 categories. Every metric
+StratStat ships **182 registered metrics** across 8 categories. Every metric
 returns :class:`~stratstat.results.MetricResult` with a ``.meta["ref"]`` field
 citing the formula's source. The full formulas live in the
 :doc:`formula-reference` page.
@@ -15,8 +15,8 @@ citing the formula's source. The full formulas live in the
      - Examples
    * - Descriptive
      - returns
-     - 27
-     - CAGR, volatility, skewness, kurtosis, Hurst exponent, percentiles
+     - 30
+     - CAGR, volatility, skewness, kurtosis, Hurst exponent, rolling summary
    * - Risk
      - returns
      - 24
@@ -35,29 +35,30 @@ citing the formula's source. The full formulas live in the
      - gross and net exposure, HHI, turnover, leverage, beta, position coverage
    * - Trades
      - trades
-     - 37
+     - 38
      - win rate, profit factor, expectancy, streaks, MFE and MAE, holding periods
    * - Benchmark
      - benchmark
-     - 20
+     - 22
      - tracking error, information ratio, alpha, beta, information coefficient, capture
    * - Compare
      - compare
      - 7
      - Sharpe difference test, marginal risk contribution, diversification ratio, PBO
 
-Descriptive (27)
+Descriptive (30)
 ----------------
 
 ``cagr``, ``annualized_volatility``, ``cumulative_return``,
 ``arithmetic_mean_return``, ``geometric_mean_return``, ``skewness``,
-``excess_kurtosis``, ``best_period``, ``worst_period``,
+``excess_kurtosis``, ``raw_kurtosis``, ``best_period``, ``worst_period``,
 ``positive_period_ratio``, ``negative_period_ratio``, ``autocorrelation``,
-``variance``, ``return_range``, ``percentiles``, ``coefficient_of_variation``,
-``outlier_iqr``, ``stability``, ``hurst_exponent``, ``fractal_dimension``,
-``consecutive_wins_losses``, ``exposure_time``, ``avg_up_period``,
-``avg_down_period``, ``period_profit_factor``, ``period_payoff_ratio``,
-``period_kelly_criterion``
+``variance``, ``standard_deviation``, ``return_range``, ``percentiles``,
+``coefficient_of_variation``, ``outlier_iqr``, ``stability``,
+``hurst_exponent``, ``fractal_dimension``, ``consecutive_wins_losses``,
+``exposure_time``, ``avg_up_period``, ``avg_down_period``,
+``period_profit_factor``, ``period_payoff_ratio``,
+``period_kelly_criterion``, ``rolling_summary``
 
 Risk (24)
 ---------
@@ -91,13 +92,14 @@ Inference (14)
 ``probabilistic_adjusted_sortino_ratio``, ``monte_carlo_distribution``,
 ``monte_carlo_probabilities``
 
-Benchmark (20)
+Benchmark (22)
 --------------
 
 ``alpha``, ``beta``, ``r_squared``, ``tracking_error``, ``information_ratio``,
 ``up_capture``, ``down_capture``, ``up_down_capture``, ``correlation``,
 ``active_return``, ``batting_average``, ``treynor_ratio``, ``outperformance``,
-``outperformance_ratio``, ``underperforming_periods``, ``max_outperformance``,
+``outperformance_ratio``, ``outperforming_periods``,
+``underperforming_periods``, ``tie_periods``, ``max_outperformance``,
 ``max_underperformance``, ``benchmark_volatility``, ``information_coefficient``,
 ``directional_consistency``
 
@@ -113,13 +115,14 @@ Exposure (24)
 ``exposure_utilization``, ``exposure_directional_bias``,
 ``exposure_percentiles``, ``period_counts``, ``active_share``
 
-Trades (37)
+Trades (38)
 -----------
 
 ``total_trades``, ``win_rate``, ``win_rate_long``, ``win_rate_short``,
 ``avg_win``, ``avg_loss``, ``win_loss_ratio``, ``profit_factor``,
 ``expectancy``, ``avg_holding_period``, ``holding_period_distribution``,
-``max_consecutive_wins``, ``max_consecutive_losses``, ``pnl_distribution``,
+``max_consecutive_wins``, ``max_consecutive_losses``,
+``consecutive_trade_wins_losses``, ``pnl_distribution``,
 ``implementation_shortfall``, ``best_trade``, ``worst_trade``,
 ``avg_winning_duration``, ``avg_losing_duration``, ``payoff_ratio``,
 ``cpc_ratio``, ``sqn``, ``trade_duration_std``, ``trade_return_std``,

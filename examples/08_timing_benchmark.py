@@ -7,7 +7,7 @@ deterministic data:
   timed through ``stratstat.compute`` (registry + convention resolution) and
   ``quantstats.stats.<fn>`` (direct call) respectively; and
 
-* full report — ``stratstat.compute_all`` (all 176 metrics) vs
+* full report — ``stratstat.compute_all`` (all 182 metrics) vs
   ``quantstats.reports.metrics(mode="full")`` (75 metrics).
 
 Absolute timings are machine-dependent; the informative number is the ratio.
@@ -163,5 +163,5 @@ print(
 print()
 print("=" * 88)
 print("Note: absolute times are machine-dependent; compare the ratios, and note")
-print("the different metric counts (StratStat exposes 176 metrics to QuantStats'")
+print("the different metric counts (StratStat exposes 182 metrics to QuantStats'")
 print("75 in full-report mode).")

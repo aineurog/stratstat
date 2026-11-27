@@ -655,8 +655,49 @@ def outperformance_ratio(inp: BenchmarkInput) -> MetricResult:
 
 
 # ===================================================================
-# §8.15  Underperforming Periods / %
+# §8.15  Performance Period Comparison
 # ===================================================================
+
+
+def _period_comparison(inp: BenchmarkInput) -> tuple[int, int, int, int]:
+    """Return outperforming, underperforming, tie counts, and valid periods."""
+    r = inp.returns[:, 0]
+    bench = inp.benchmark
+    valid = np.isfinite(r) & np.isfinite(bench)
+    n_valid = int(valid.sum())
+    if n_valid == 0:
+        return 0, 0, 0, 0
+    return (
+        int(np.sum((r > bench) & valid)),
+        int(np.sum((r < bench) & valid)),
+        int(np.sum((r == bench) & valid)),
+        n_valid,
+    )
+
+
+def _period_result(
+    name: str,
+    count: int,
+    n_valid: int,
+    inp: BenchmarkInput,
+) -> MetricResult:
+    """Build the standard ``[count, pct]`` result for a comparison outcome."""
+    if n_valid == 0:
+        # A count of zero is a fact; a percentage of zero periods is undefined.
+        arr: NDArray[np.floating] = np.array([0.0, np.nan])
+    else:
+        arr = np.array([count, count / n_valid * 100.0], dtype=np.float64)
+    return MetricResult(
+        name=name,
+        value=arr,
+        category=("benchmark",),
+        periods_per_year=inp.periods_per_year,
+        meta={
+            "ref": _REF_BACON_95,
+            "output_index": ["count", "pct"],
+            "comparison_periods": n_valid,
+        },
+    )
 
 
 @register_metric(
@@ -667,30 +708,49 @@ def outperformance_ratio(inp: BenchmarkInput) -> MetricResult:
     ref=_REF_BACON_95,
 )
 def underperforming_periods(inp: BenchmarkInput) -> MetricResult:
-    r"""Count and fraction of periods where strategy underperforms benchmark.
+    r"""Count and percentage of periods where strategy underperforms benchmark.
 
-    Returns ``[count, pct]``.
+    Returns ``[count, pct]`` with ``pct`` in ``[0, 100]``. A tie is an exact
+    equality between the strategy and benchmark return.
     """
     _require_single_strategy(inp, "underperforming_periods")
-    r = inp.returns[:, 0]
-    bench = inp.benchmark
-    valid = np.isfinite(r) & np.isfinite(bench)
-    n_valid = int(valid.sum())
-    if n_valid == 0:
-        arr: NDArray[np.floating] = np.full(2, np.nan)
-    else:
-        n_under = int(np.sum(r[valid] < bench[valid]))
-        arr = np.array([n_under, n_under / n_valid], dtype=np.float64)
-    return MetricResult(
-        name="underperforming_periods",
-        value=arr,
-        category=("benchmark",),
-        periods_per_year=inp.periods_per_year,
-        meta={
-            "ref": _REF_BACON_95,
-            "output_index": ["count", "pct"],
-        },
-    )
+    _, n_under, _, n_valid = _period_comparison(inp)
+    return _period_result("underperforming_periods", n_under, n_valid, inp)
+
+
+@register_metric(
+    name="outperforming_periods",
+    requires="benchmark",
+    category=("benchmark",),
+    backend="vectorized",
+    ref=_REF_BACON_95,
+)
+def outperforming_periods(inp: BenchmarkInput) -> MetricResult:
+    r"""Count and percentage of periods where strategy outperforms benchmark.
+
+    Returns ``[count, pct]`` with ``pct`` in ``[0, 100]``. A tie is an exact
+    equality between the strategy and benchmark return.
+    """
+    _require_single_strategy(inp, "outperforming_periods")
+    n_out, _, _, n_valid = _period_comparison(inp)
+    return _period_result("outperforming_periods", n_out, n_valid, inp)
+
+
+@register_metric(
+    name="tie_periods",
+    requires="benchmark",
+    category=("benchmark",),
+    backend="vectorized",
+    ref=_REF_BACON_95,
+)
+def tie_periods(inp: BenchmarkInput) -> MetricResult:
+    r"""Count and percentage of periods where strategy equals benchmark exactly.
+
+    Returns ``[count, pct]`` with ``pct`` in ``[0, 100]``.
+    """
+    _require_single_strategy(inp, "tie_periods")
+    _, _, n_tie, n_valid = _period_comparison(inp)
+    return _period_result("tie_periods", n_tie, n_valid, inp)
 
 
 # ===================================================================

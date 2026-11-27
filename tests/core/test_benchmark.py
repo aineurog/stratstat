@@ -505,9 +505,53 @@ class TestUnderperformingPeriods:
         rets = inp_basic.returns[:, 0]
         bench = inp_basic.benchmark
         n_under = int(np.sum(rets < bench))
-        expected = np.array([n_under, n_under / len(rets)])
-        np.testing.assert_array_equal(result.value, expected)
+        expected = np.array([n_under, n_under / len(rets) * 100.0])
+        np.testing.assert_allclose(result.value, expected)
         assert result.meta["output_index"] == ["count", "pct"]
+        assert result.meta["comparison_periods"] == len(rets)
+
+
+class TestOutperformingPeriods:
+    def test_known_value(self, inp_basic):
+        from stratstat.registry import _compute_one
+
+        result = _compute_one(inp_basic, "outperforming_periods")
+        rets = inp_basic.returns[:, 0]
+        bench = inp_basic.benchmark
+        n_out = int(np.sum(rets > bench))
+        expected = np.array([n_out, n_out / len(rets) * 100.0])
+        np.testing.assert_allclose(result.value, expected)
+        assert result.meta["output_index"] == ["count", "pct"]
+
+
+class TestTiePeriods:
+    def test_known_value(self, inp_basic):
+        from stratstat.registry import _compute_one
+
+        result = _compute_one(inp_basic, "tie_periods")
+        rets = inp_basic.returns[:, 0]
+        bench = inp_basic.benchmark
+        n_tie = int(np.sum(rets == bench))
+        expected = np.array([n_tie, n_tie / len(rets) * 100.0])
+        np.testing.assert_allclose(result.value, expected)
+
+    def test_exact_ties_counted(self):
+        rets = np.array([0.01, 0.02, -0.01, 0.03])
+        bench = np.array([0.01, 0.00, -0.01, 0.01])
+        inp = BenchmarkInput(returns=rets, benchmark=bench)
+        from stratstat.registry import _compute_one
+
+        result = _compute_one(inp, "tie_periods")
+        # Periods 0 and 2 are exact ties; periods 1 and 3 are outperforming.
+        np.testing.assert_allclose(result.value, np.array([2.0, 50.0]))
+
+    def test_counts_partition_periods(self, inp_basic):
+        from stratstat.registry import _compute_one
+
+        out = _compute_one(inp_basic, "outperforming_periods").value[0]
+        under = _compute_one(inp_basic, "underperforming_periods").value[0]
+        tie = _compute_one(inp_basic, "tie_periods").value[0]
+        assert out + under + tie == len(inp_basic.benchmark)
 
 
 # ===================================================================
@@ -676,7 +720,7 @@ class TestRegistryIntegration:
 
         metrics = list_metrics(requires="benchmark")
         names = {m["name"] for m in metrics}
-        assert len(names) == 20
+        assert len(names) == 22
 
     def test_compute_single_auto_wrap_tuple(self, simple_returns, simple_benchmark):
         from stratstat import compute

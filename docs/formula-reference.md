@@ -174,7 +174,9 @@ Everitt & Skrondal (2010, *The Cambridge Dictionary of Statistics*).
 $$r_t \text{ is an outlier if } r_t < Q_1 - 1.5 \times \text{IQR}
 \;\text{ or }\; r_t > Q_3 + 1.5 \times \text{IQR}$$
 
-where $\text{IQR} = Q_3 - Q_1$.
+where $\text{IQR} = Q_3 - Q_1$. The result has four elements per strategy:
+`count`, `pct` (0–100), `lower_bound` ($Q_1 - 1.5\,\text{IQR}$), and
+`upper_bound` ($Q_3 + 1.5\,\text{IQR}$).
 
 **Citation:** Tukey (1977, *Exploratory Data Analysis*).
 
@@ -304,6 +306,73 @@ the trade-level `kelly_criterion` (§7.30).
 **Citation:** Kelly (1956), "A New Interpretation of Information Rate,"
 *Bell System Technical Journal*, 35(4); period-based adaptation.
 
+### 1.28 Raw Kurtosis
+
+$$\gamma_2^{\text{raw}} = \frac{n(n+1)}{(n-1)(n-2)(n-3)}
+\sum_{t=1}^{n}\!\left(\frac{r_t - \bar{r}}{\sigma}\right)^{\!4}
+- \frac{3(n-1)^2}{(n-2)(n-3)} + 3$$
+
+The bias-corrected sample kurtosis without the Fisher shift, so a normal
+distribution has kurtosis 3 (`fisher=False`). It is exactly
+`excess_kurtosis` (§1.7) plus 3. NaN for fewer than 4 observations or zero
+standard deviation.
+
+**Citation:** Fisher (1930); Cramér (1946, §27.4).
+
+### 1.29 Standard Deviation
+
+$$s = \sqrt{\frac{1}{n-1}\sum_{t=1}^{n}(r_t - \bar{r})^2}$$
+
+Sample standard deviation with `ddof=1`, the square root of the variance in
+§1.12. NaN for a single observation.
+
+**Citation:** Fisher (1925), *Statistical Methods for Research Workers*.
+
+### 1.30 Rolling Window Summary
+
+With a fixed window length $w$ (default 30) sliding one period at a time over
+$n$ periods, there are $K = n - w + 1$ windows. For window $i$ and
+annualization $P$:
+
+$$\begin{aligned}
+\mu_i &= \text{mean}(r_i), \qquad s_i = \text{std}(r_i, \text{ddof}=1) \\
+\text{AnnRet}_i &= \mu_i \, P \\
+\text{AnnVol}_i &= s_i \sqrt{P} \\
+\text{Sharpe}_i &= \frac{\mu_i - r_{f,\text{period}}}{s_i}\sqrt{P} \\
+\text{MDD}_i &= \min_{t}\frac{E_{i,t} - \max_{j \le t} E_{i,j}}{\max_{j \le t} E_{i,j}} \times 100
+\end{aligned}$$
+
+where $E_{i,t}$ is the equity curve inside window $i$ and the running peak
+resets at the start of each window. Each per-window series is then summarized
+across the $K$ windows with the sample mean and sample standard deviation
+(`ddof=1`):
+
+- `rolling_return_mean_pct`, `rolling_return_std_pct`: mean and std of
+  $\text{AnnRet}_i$, in percent.
+- `rolling_volatility_mean_pct`, `rolling_volatility_std_pct`: mean and std
+  of $\text{AnnVol}_i$, in percent.
+- `rolling_sharpe_mean`, `rolling_sharpe_std`: mean and std of
+  $\text{Sharpe}_i$.
+- `rolling_max_drawdown_mean_pct`, `rolling_max_drawdown_std_pct`: mean and
+  std of $\text{MDD}_i$, in percent (negative values).
+- `volatility_of_volatility` $= \text{std}(\text{AnnVol}_i) /
+  \text{mean}(\text{AnnVol}_i)$.
+- `return_consistency` $= 1 - \text{std}(\text{AnnRet}_i) /
+  |\text{mean}(\text{AnnRet}_i)|$.
+- `sharpe_consistency` $= 1 - \text{std}(\text{Sharpe}_i) /
+  |\text{mean}(\text{Sharpe}_i)|$.
+- `trend_strength`: OLS slope of the full equity curve (prepended with 1.0)
+  against the time index, divided by initial equity and multiplied by $n$.
+- `rolling_window_size` $= w$; `rolling_periods_count` $= K$ (integers).
+
+Undefined statistics are NaN (zero denominator, fewer than two windows, zero
+volatility in a window). Requires `periods_per_year` and is skipped when
+$n < w$. `rf` is annual and deannualized geometrically, matching the rest of
+the library.
+
+**Citation:** Standard rolling sample statistics; Sharpe (1966) for the Sharpe
+ratio; Bacon (2008) for drawdown analysis.
+
 ---
 
 ## 2. `core.returns` — Risk
@@ -416,6 +485,8 @@ Same as parametric with $z_\alpha$ replaced by the CF expansion:
 default. Artzner et al. (1999) for the coherent risk measure context.
 Convention parameters: `method` (`"historical"`, `"parametric"`,
 `"cornish_fisher"`), `confidence` (default `0.95`, per Jorion 2006 §5.2).
+Pass `confidences=[...]` instead of a scalar `confidence` to compute several
+levels in one call; the result is a dict keyed `var_95`, `var_99`, and so on.
 
 ### 2.10 CVaR / Expected Shortfall
 
@@ -428,7 +499,8 @@ $\text{CVaR}_\alpha = -\bar{r} + \sigma \cdot \phi(z_\alpha) / \alpha$
 **Citation:** Rockafellar & Uryasev (2000), "Optimization of Conditional
 Value-at-Risk," *Journal of Risk*, 2(3); Acerbi & Tasche (2002). Convention
 parameter: `method` (`"historical"`, `"parametric"`), `confidence`
-(default `0.95`).
+(default `0.95`). As with VaR, `confidences=[...]` computes several levels
+and returns a dict keyed `cvar_95`, `cvar_99`, and so on.
 
 ### 2.11 Tail Ratio
 
@@ -1531,6 +1603,22 @@ $$\begin{aligned}
 \quad \text{Worst}_{\text{short}} = \min_{j: \text{side}_j = \text{short}} \text{PnL}_j
 \end{aligned}$$
 
+### 7.38 Consecutive Trade Wins / Losses
+
+Let $W_j = \mathbf{1}_{[\text{PnL}_j > 0]}$ and
+$L_j = \mathbf{1}_{[\text{PnL}_j < 0]}$. Zero or NaN PnL breaks both
+streaks. The result is a dict with four keys:
+
+- `max_win_streak`, `max_loss_streak`: longest run of consecutive $W_j = 1$
+  (or $L_j = 1$).
+- `current_win_streak`, `current_loss_streak`: length of the run ending at
+  the last trade (0 when the last trade does not belong to that streak).
+
+An empty trade log returns zeros for all four keys.
+
+**Citation:** Schwager (1995, Ch. 38); trade-level analogue of the
+returns-level `consecutive_wins_losses` (§1.20).
+
 ---
 
 ## 8. `core.benchmark`
@@ -1646,7 +1734,9 @@ $$\text{OR} = \frac{1 + R_{\text{cum}}}{1 + R_{m,\text{cum}}}$$
 
 ### 8.15 Underperforming Periods / %
 
-Count and fraction of periods where $r_t < r_{m,t}$.
+Count and percentage (0–100) of periods where $r_t < r_{m,t}$. The percentage
+is taken over the periods where both returns are finite; that denominator is
+recorded in `meta["comparison_periods"]`.
 
 **Citation:** Bacon (2008, §9.5).
 
@@ -1690,6 +1780,22 @@ sign. Ignores magnitude and captures directional agreement only.
 
 **Citation:** Standard statistic; fraction of periods where strategy and
 benchmark returns share the same sign.
+
+### 8.21 Outperforming Periods / %
+
+Count and percentage (0–100) of periods where $r_t > r_{m,t}$, the symmetric
+counterpart of §8.15. Periods with a non-finite return in either series are
+excluded from the denominator.
+
+**Citation:** Bacon (2008, §9.5).
+
+### 8.22 Tie Periods / %
+
+Count and percentage (0–100) of periods where $r_t = r_{m,t}$ exactly. The
+three comparison metrics partition the finite periods:
+`outperforming + underperforming + tie = comparison_periods`.
+
+**Citation:** Bacon (2008, §9.5).
 
 ---
 

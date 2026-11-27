@@ -12,12 +12,13 @@ All metrics are tagged: category=("descriptive", "returns"), backend="vectorized
 from __future__ import annotations
 
 import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
 from numpy.typing import NDArray
 
 from stratstat.conventions import resolve_convention
 from stratstat.core._utils import compute_cagr as _compute_cagr
 from stratstat.exceptions import MetricNotApplicableError
-from stratstat.inputs import ReturnsInput
+from stratstat.inputs import ReturnsInput, deannualize_rf
 from stratstat.registry import register_metric
 from stratstat.results import MetricResult
 
@@ -365,14 +366,50 @@ def skewness(input_data: ReturnsInput) -> MetricResult:
 
 
 # ---------------------------------------------------------------------------
-# 1.7 Excess Kurtosis (bias-corrected, fisher=True)
+# 1.7 Excess and Raw Kurtosis (bias-corrected)
 # ---------------------------------------------------------------------------
+_KURTOSIS_REF = "Fisher (1930); Cramer (1946, Mathematical Methods of Statistics, Sec. 27.4)"
+
+
+def _kurtosis_arrays(
+    r: NDArray[np.floating],
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """Return bias-corrected excess and raw (Pearson) kurtosis per column.
+
+    Raw kurtosis is the fourth standardized moment, so it equals the excess
+    kurtosis plus 3. Both are NaN where fewer than four finite observations
+    are available or the column has zero variance.
+    """
+    mean = np.nanmean(r, axis=0, keepdims=True)
+    std = np.nanstd(r, axis=0, ddof=1, keepdims=True)
+    zero_std = (std < 1e-15).squeeze(axis=0)  # (n_strategies,)
+    std_safe = np.where(std < 1e-15, np.nan, std)
+
+    # NaN z-scores (from NaN returns or zero-std columns) are zeroed.
+    # This is equivalent to omitting those observations: they contribute zero to m4.
+    z = (r - mean) / std_safe
+    z = np.where(np.isnan(z), 0.0, z)
+
+    m4 = np.nansum(z**4, axis=0)
+    n_eff = np.sum(~np.isnan(r), axis=0).astype(np.float64)
+
+    with np.errstate(invalid="ignore", divide="ignore"):
+        term1 = n_eff * (n_eff + 1.0) / ((n_eff - 1.0) * (n_eff - 2.0) * (n_eff - 3.0))
+        term2 = 3.0 * (n_eff - 1.0) ** 2 / ((n_eff - 2.0) * (n_eff - 3.0))
+        excess = term1 * m4 - term2
+
+    excess = np.where(n_eff < 4, np.nan, excess)
+    # Constant returns (zero variance) -> undefined kurtosis
+    excess = np.where(zero_std, np.nan, excess)
+    return excess, excess + 3.0
+
+
 @register_metric(
     name="excess_kurtosis",
     requires="returns",
     category=("descriptive", "returns"),
     backend="vectorized",
-    ref="Fisher (1930); Cramer (1946, Mathematical Methods of Statistics, Sec. 27.4)",
+    ref=_KURTOSIS_REF,
 )
 def excess_kurtosis(input_data: ReturnsInput) -> MetricResult:
     """Bias-corrected sample excess kurtosis (fisher=True).
@@ -392,61 +429,73 @@ def excess_kurtosis(input_data: ReturnsInput) -> MetricResult:
         MetricResult with sample excess kurtosis.
     """
     r = input_data.values
-    n = input_data.n_periods
-
-    # Degenerate case: fewer than 4 observations
-    if n < 4:
-        nan_arr = np.full(r.shape[1], np.nan, dtype=np.float64)
-        nan_value: float | NDArray[np.floating] = (
-            float(nan_arr[0]) if input_data.is_single else nan_arr
-        )
-        return MetricResult(
-            name="excess_kurtosis",
-            value=nan_value,
-            category=("descriptive", "returns"),
-            periods_per_year=input_data.periods_per_year,
-            meta={
-                "ref": (
-                    "Fisher (1930); Cramer (1946, Mathematical Methods of Statistics, Sec. 27.4)"
-                ),
-                "note": "Undefined for fewer than 4 observations.",
-            },
-        )
-
-    mean = np.nanmean(r, axis=0, keepdims=True)
-    std = np.nanstd(r, axis=0, ddof=1, keepdims=True)
-    zero_std = (std < 1e-15).squeeze(axis=0)  # (n_strategies,)
-    std_safe = np.where(std < 1e-15, np.nan, std)
-
-    # NaN z-scores (from NaN returns or zero-std columns) are zeroed.
-    # This is equivalent to omitting those observations — they contribute zero to m4.
-    z = (r - mean) / std_safe
-    z = np.where(np.isnan(z), 0.0, z)
-
-    m4 = np.nansum(z**4, axis=0)
-    n_eff = np.sum(~np.isnan(r), axis=0).astype(np.float64)
-
-    with np.errstate(invalid="ignore"):
-        term1 = n_eff * (n_eff + 1.0) / ((n_eff - 1.0) * (n_eff - 2.0) * (n_eff - 3.0))
-        term2 = 3.0 * (n_eff - 1.0) ** 2 / ((n_eff - 2.0) * (n_eff - 3.0))
-        arr = term1 * m4 - term2
-        arr = np.where(n_eff < 4, np.nan, arr)
-        # Constant returns (zero variance) -> undefined kurtosis
-        arr = np.where(zero_std, np.nan, arr)
+    excess, _ = _kurtosis_arrays(r)
 
     value: float | NDArray[np.floating]
-    value = float(arr[0]) if input_data.is_single else arr
+    value = float(excess[0]) if input_data.is_single else excess
+
+    meta: dict[str, object] = {
+        "ref": _KURTOSIS_REF,
+        "bias_corrected": True,
+        "fisher": True,
+    }
+    if input_data.n_periods < 4:
+        meta["note"] = "Undefined for fewer than 4 observations."
 
     return MetricResult(
         name="excess_kurtosis",
         value=value,
         category=("descriptive", "returns"),
         periods_per_year=input_data.periods_per_year,
-        meta={
-            "ref": ("Fisher (1930); Cramer (1946, Mathematical Methods of Statistics, Sec. 27.4)"),
-            "bias_corrected": True,
-            "fisher": True,
-        },
+        meta=meta,
+    )
+
+
+@register_metric(
+    name="raw_kurtosis",
+    requires="returns",
+    category=("descriptive", "returns"),
+    backend="vectorized",
+    ref=_KURTOSIS_REF,
+)
+def raw_kurtosis(input_data: ReturnsInput) -> MetricResult:
+    """Bias-corrected sample kurtosis (fisher=False).
+
+    This is the fourth standardized moment, so a normal distribution has a
+    value of 3. It is the excess kurtosis plus 3.
+
+    Formula:
+        kurt = gamma_2 + 3
+
+    where gamma_2 is the bias-corrected sample excess kurtosis defined in
+    ``excess_kurtosis``.
+
+    Args:
+        input_data: A ``ReturnsInput``.
+
+    Returns:
+        MetricResult with sample raw kurtosis.
+    """
+    r = input_data.values
+    _, raw = _kurtosis_arrays(r)
+
+    value: float | NDArray[np.floating]
+    value = float(raw[0]) if input_data.is_single else raw
+
+    meta: dict[str, object] = {
+        "ref": _KURTOSIS_REF,
+        "bias_corrected": True,
+        "fisher": False,
+    }
+    if input_data.n_periods < 4:
+        meta["note"] = "Undefined for fewer than 4 observations."
+
+    return MetricResult(
+        name="raw_kurtosis",
+        value=value,
+        category=("descriptive", "returns"),
+        periods_per_year=input_data.periods_per_year,
+        meta=meta,
     )
 
 
@@ -758,6 +807,50 @@ def variance(input_data: ReturnsInput) -> MetricResult:
 
 
 # ---------------------------------------------------------------------------
+# 1.12b Standard Deviation
+# ---------------------------------------------------------------------------
+@register_metric(
+    name="standard_deviation",
+    requires="returns",
+    category=("descriptive", "returns"),
+    backend="vectorized",
+    ref="Fisher (1925, Statistical Methods for Research Workers)",
+)
+def standard_deviation(input_data: ReturnsInput) -> MetricResult:
+    """Sample standard deviation of period returns (ddof=1).
+
+    This is the square root of ``variance`` in the data's native frequency.
+    It is not annualized; use ``annualized_volatility`` for that.
+
+    Formula:
+        s = sqrt((1/(n-1)) * sum((r_t - r_bar)^2))
+
+    Args:
+        input_data: A ``ReturnsInput``.
+
+    Returns:
+        MetricResult with sample standard deviation.
+    """
+    r = input_data.values
+    arr = np.nanstd(r, axis=0, ddof=1)  # shape: (n_strategies,)
+
+    value: float | NDArray[np.floating]
+    value = float(arr[0]) if input_data.is_single else arr
+
+    return MetricResult(
+        name="standard_deviation",
+        value=value,
+        category=("descriptive", "returns"),
+        periods_per_year=input_data.periods_per_year,
+        meta={
+            "ref": "Fisher (1925, Statistical Methods for Research Workers)",
+            "ddof": 1,
+            "annualized": False,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
 # 1.13 Return Range
 # ---------------------------------------------------------------------------
 @register_metric(
@@ -922,7 +1015,7 @@ def coefficient_of_variation(input_data: ReturnsInput) -> MetricResult:
     ref="Tukey (1977, Exploratory Data Analysis)",
 )
 def outlier_iqr(input_data: ReturnsInput) -> MetricResult:
-    """Outlier count and percentage using the IQR (interquartile range) method.
+    """Outlier count, percentage, and IQR bounds.
 
     A return is an outlier if:
         r_t < Q1 - 1.5 * IQR   or   r_t > Q3 + 1.5 * IQR
@@ -933,10 +1026,12 @@ def outlier_iqr(input_data: ReturnsInput) -> MetricResult:
         input_data: A ``ReturnsInput``.
 
     Returns:
-        MetricResult whose value is a 1-D array ``[count, percentage]`` for a
-        single strategy, or a 2-D array of shape ``(2, n_strategies)`` for
-        multiple strategies (row 0 = outlier counts, row 1 = outlier percentages).
-        The ``meta`` field documents the indices via ``output_index``.
+        MetricResult whose value is a 1-D array
+        ``[count, percentage, lower_bound, upper_bound]`` for a single
+        strategy, or a 2-D array of shape ``(4, n_strategies)`` for multiple
+        strategies. The percentage is in ``[0, 100]``. Bounds are in the same
+        units as the input returns. The ``meta`` field documents the indices
+        via ``output_index``.
     """
     r = input_data.values  # (n_periods, n_strategies)
 
@@ -957,11 +1052,12 @@ def outlier_iqr(input_data: ReturnsInput) -> MetricResult:
         pct_arr = count_arr / n_eff * 100.0
         pct_arr = np.where(n_eff == 0, np.nan, pct_arr)
 
-    # Stack as (2, n_strategies): row 0 = count, row 1 = percentage
-    arr: NDArray[np.floating] = np.stack([count_arr, pct_arr], axis=0)
+    # Stack as (4, n_strategies):
+    # row 0 = count, row 1 = percentage, row 2 = lower, row 3 = upper
+    arr: NDArray[np.floating] = np.stack([count_arr, pct_arr, lower, upper], axis=0)
 
     if input_data.is_single:
-        value: NDArray[np.floating] | float = arr.squeeze(axis=1)  # shape (2,)
+        value: NDArray[np.floating] | float = arr.squeeze(axis=1)  # shape (4,)
     else:
         value = arr
 
@@ -973,7 +1069,7 @@ def outlier_iqr(input_data: ReturnsInput) -> MetricResult:
         meta={
             "ref": "Tukey (1977, Exploratory Data Analysis)",
             "method": "IQR (1.5 * IQR beyond Q1/Q3)",
-            "output_index": ["count", "percentage"],
+            "output_index": ["count", "pct", "lower_bound", "upper_bound"],
         },
     )
 
@@ -1809,4 +1905,235 @@ def period_kelly_criterion(input_data: ReturnsInput) -> MetricResult:
         category=("descriptive", "returns"),
         periods_per_year=input_data.periods_per_year,
         meta={"ref": _PERIOD_KELLY_REF},
+    )
+
+
+# ---------------------------------------------------------------------------
+# 1.28 Rolling Summary
+# Reference: standard rolling sample statistics; Sharpe (1966) for the Sharpe
+# ratio; Bacon (2008, Practical Portfolio Performance Measurement and
+# Attribution, 2nd ed.) for drawdown analysis.
+# ---------------------------------------------------------------------------
+_ROLLING_SUMMARY_REF = (
+    "Standard rolling sample statistics; Sharpe (1966) for the Sharpe ratio; "
+    "Bacon (2008, Practical Portfolio Performance Measurement and Attribution, "
+    "2nd ed.) for drawdown analysis."
+)
+
+
+def _window_stats(
+    values: NDArray[np.floating],
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """NaN-aware mean and sample standard deviation along the last axis."""
+    valid = ~np.isnan(values)
+    counts = valid.sum(axis=-1)
+    sums = np.where(valid, values, 0.0).sum(axis=-1)
+    mean = np.where(counts > 0, sums / np.maximum(counts, 1), np.nan)
+    deviations = np.where(valid, values - mean[..., np.newaxis], 0.0)
+    variance = np.where(
+        counts > 1,
+        (deviations**2).sum(axis=-1) / np.maximum(counts - 1, 1),
+        np.nan,
+    )
+    return mean, np.sqrt(np.maximum(variance, 0.0))
+
+
+def _aggregate_stats(
+    values: NDArray[np.floating],
+) -> tuple[NDArray[np.floating], NDArray[np.floating]]:
+    """NaN-aware mean and sample standard deviation along axis 0."""
+    valid = ~np.isnan(values)
+    counts = valid.sum(axis=0)
+    sums = np.where(valid, values, 0.0).sum(axis=0)
+    mean = np.where(counts > 0, sums / np.maximum(counts, 1), np.nan)
+    deviations = np.where(valid, values - mean[np.newaxis, :], 0.0)
+    variance = np.where(
+        counts > 1,
+        (deviations**2).sum(axis=0) / np.maximum(counts - 1, 1),
+        np.nan,
+    )
+    return mean, np.sqrt(np.maximum(variance, 0.0))
+
+
+def _rolling_value(
+    arr: NDArray[np.floating],
+    single: bool,
+) -> float | NDArray[np.floating]:
+    """Return a float for a single strategy or the full array otherwise."""
+    return float(arr[0]) if single else arr
+
+
+@register_metric(
+    name="rolling_summary",
+    requires="returns",
+    category=("descriptive", "returns"),
+    backend="vectorized",
+    ref=_ROLLING_SUMMARY_REF,
+)
+def rolling_summary(
+    input_data: ReturnsInput,
+    window: int = 30,
+    rf: float = 0.0,
+) -> MetricResult:
+    """Summary of rolling window statistics over the return series.
+
+    Every window has length ``window`` and the windows slide one period at a
+    time, so there are ``K = n - window + 1`` windows. For each window ``i``,
+    with period returns ``r``, annualization ``P``, and per-period risk-free
+    rate ``rf_period``:
+
+    - ``ann_return_i = mean(r) * P``
+    - ``ann_vol_i = std(r, ddof=1) * sqrt(P)``
+    - ``sharpe_i = (mean(r) - rf_period) / std(r, ddof=1) * sqrt(P)``
+    - ``mdd_i = min_t[(E_t - max_{j<=t} E_j) / max_{j<=t} E_j] * 100``
+      where the running peak resets at the start of each window and
+      ``E`` is the equity curve inside that window.
+
+    The output aggregates each per-window series over the ``K`` windows with
+    the sample mean and sample standard deviation (``ddof=1``):
+
+    - ``rolling_return_mean_pct`` and ``rolling_return_std_pct`` are the mean
+      and standard deviation of ``ann_return_i``, in percent.
+    - ``rolling_volatility_mean_pct`` and ``rolling_volatility_std_pct`` are
+      the mean and standard deviation of ``ann_vol_i``, in percent.
+    - ``rolling_sharpe_mean`` and ``rolling_sharpe_std`` are the mean and
+      standard deviation of ``sharpe_i``.
+    - ``rolling_max_drawdown_mean_pct`` and ``rolling_max_drawdown_std_pct``
+      are the mean and standard deviation of ``mdd_i``, in negative percent.
+    - ``volatility_of_volatility = std(ann_vol_i) / mean(ann_vol_i)``.
+    - ``return_consistency = 1 - std(ann_return_i) / |mean(ann_return_i)|``.
+    - ``sharpe_consistency = 1 - std(sharpe_i) / |mean(sharpe_i)|``.
+    - ``trend_strength`` is the OLS slope of the full equity curve against
+      the time index, divided by the initial equity (1.0) and multiplied by
+      ``n``.
+    - ``rolling_window_size`` is ``window``.
+    - ``rolling_periods_count`` is ``K``.
+
+    Undefined statistics are NaN, never zero. A ratio with a zero denominator,
+    a standard deviation over fewer than two windows, and a Sharpe ratio for a
+    zero volatility window are all NaN. Counts are integers and are zero when
+    the set is empty.
+
+    Args:
+        input_data: A ``ReturnsInput`` with ``periods_per_year`` set.
+        window: Rolling window length in periods, at least 2. Default 30.
+        rf: Annual risk-free rate used in the rolling Sharpe ratio. Default 0.0.
+
+    Returns:
+        MetricResult whose value is a dict. Values are floats for a single
+        strategy and arrays for multiple strategies, except
+        ``rolling_window_size`` and ``rolling_periods_count``, which are ints.
+
+    Raises:
+        ValueError: If ``window`` is not an integer or is less than 2.
+        MetricNotApplicableError: If ``periods_per_year`` is unset or
+            ``n < window``.
+    """
+    if isinstance(window, bool) or not isinstance(window, (int, np.integer)):
+        raise ValueError(f"window must be an integer, got {window!r}")
+    window = int(window)
+    if window < 2:
+        raise ValueError(f"window must be at least 2, got {window}")
+
+    if input_data.periods_per_year is None:
+        raise MetricNotApplicableError(
+            "rolling_summary requires periods_per_year to be set on the ReturnsInput."
+        )
+
+    r = input_data.values
+    n = r.shape[0]
+    if n < window:
+        raise MetricNotApplicableError(
+            f"rolling_summary requires at least {window} periods, got {n}."
+        )
+
+    n_strat = r.shape[1]
+    p = float(input_data.periods_per_year)
+    rf_period = deannualize_rf(rf, input_data.periods_per_year)
+    sqrt_p = np.sqrt(p)
+
+    # Per-window statistics. Shapes are (K, n_strategies).
+    windows = sliding_window_view(r, window, axis=0)
+    window_mean, window_std = _window_stats(windows)
+    ann_return = window_mean * p
+    ann_vol = window_std * sqrt_p
+    with np.errstate(invalid="ignore", divide="ignore"):
+        sharpe = np.where(
+            window_std > 0.0,
+            (window_mean - rf_period) / window_std * sqrt_p,
+            np.nan,
+        )
+
+    equity = np.nancumprod(1.0 + r, axis=0)
+    equity_windows = sliding_window_view(equity, window, axis=0)
+    running_max = np.maximum.accumulate(equity_windows, axis=2)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        drawdowns = np.where(
+            running_max != 0.0,
+            (equity_windows - running_max) / running_max,
+            np.nan,
+        )
+    mdd_pct = np.fmin.reduce(drawdowns, axis=2) * 100.0
+
+    # Aggregate across windows with ddof=1.
+    ret_mean, ret_std = _aggregate_stats(ann_return)
+    vol_mean, vol_std = _aggregate_stats(ann_vol)
+    sharpe_mean, sharpe_std = _aggregate_stats(sharpe)
+    mdd_mean, mdd_std = _aggregate_stats(mdd_pct)
+
+    volatility_of_volatility = vol_std / np.where(vol_mean > 0.0, vol_mean, np.nan)
+    return_consistency = 1.0 - ret_std / np.where(
+        np.abs(ret_mean) > 0.0, np.abs(ret_mean), np.nan
+    )
+    sharpe_consistency = 1.0 - sharpe_std / np.where(
+        np.abs(sharpe_mean) > 0.0, np.abs(sharpe_mean), np.nan
+    )
+
+    equity_full = np.concatenate(
+        [np.ones((1, n_strat), dtype=np.float64), equity], axis=0
+    )
+    time_index = np.arange(n + 1, dtype=np.float64)
+    time_centered = time_index - time_index.mean()
+    equity_centered = equity_full - equity_full.mean(axis=0)
+    slope = (time_centered[:, np.newaxis] * equity_centered).sum(axis=0) / np.sum(
+        time_centered**2
+    )
+    initial_equity = equity_full[0]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        trend_strength = np.where(
+            initial_equity != 0.0, slope / initial_equity * n, np.nan
+        )
+
+    single = input_data.is_single
+    value: dict[str, float | int | NDArray[np.floating]] = {
+        "rolling_return_mean_pct": _rolling_value(ret_mean * 100.0, single),
+        "rolling_return_std_pct": _rolling_value(ret_std * 100.0, single),
+        "rolling_volatility_mean_pct": _rolling_value(vol_mean * 100.0, single),
+        "rolling_volatility_std_pct": _rolling_value(vol_std * 100.0, single),
+        "rolling_sharpe_mean": _rolling_value(sharpe_mean, single),
+        "rolling_sharpe_std": _rolling_value(sharpe_std, single),
+        "rolling_max_drawdown_mean_pct": _rolling_value(mdd_mean, single),
+        "rolling_max_drawdown_std_pct": _rolling_value(mdd_std, single),
+        "volatility_of_volatility": _rolling_value(volatility_of_volatility, single),
+        "return_consistency": _rolling_value(return_consistency, single),
+        "sharpe_consistency": _rolling_value(sharpe_consistency, single),
+        "trend_strength": _rolling_value(trend_strength, single),
+        "rolling_window_size": window,
+        "rolling_periods_count": n - window + 1,
+    }
+
+    return MetricResult(
+        name="rolling_summary",
+        value=value,
+        category=("descriptive", "returns"),
+        periods_per_year=input_data.periods_per_year,
+        meta={
+            "ref": _ROLLING_SUMMARY_REF,
+            "window": window,
+            "ddof": 1,
+            "rf": rf,
+            "rf_period": rf_period,
+            "annualized": True,
+            "output_index": list(value),
+        },
     )

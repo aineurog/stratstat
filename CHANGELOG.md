@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Three descriptive metrics: `raw_kurtosis` (Fisher=False, normal = 3),
+  `standard_deviation` (sample, `ddof=1`), and `rolling_summary`, a fixed
+  window summary of rolling return, volatility, Sharpe, and drawdown
+  statistics plus volatility-of-volatility, return/Sharpe consistency, and
+  equity trend strength.
+- `outperforming_periods` and `tie_periods` benchmark metrics, symmetric to
+  `underperforming_periods`. Each returns a count and percentage, so the three
+  partition the finite comparison periods.
+- `consecutive_trade_wins_losses` trade metric returning max and current
+  winning and losing streaks.
+- `var` and `cvar` accept a `confidences` sequence and return a dict keyed
+  `var_95`, `var_99`, `cvar_95`, and so on.
+
+### Changed
+
+- `outlier_iqr` now returns the IQR lower and upper bounds alongside the count
+  and percentage (`output_index` is `count`, `pct`, `lower_bound`,
+  `upper_bound`).
+- `underperforming_periods` now reports its percentage on a 0–100 scale
+  instead of a 0–1 fraction, matching the `pct` label.
+
 ### Planned
 
 - `compute_strategies` batch computation across many strategies.

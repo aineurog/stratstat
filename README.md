@@ -9,7 +9,7 @@ Strategy evaluation statistics for Python. One library that replaces
 `empyrical`, `pyfolio`, and `QuantStats` with more metrics, a cleaner API, and
 faster computation.
 
-StratStat computes 176 statistics across five input tiers. Give it a return
+StratStat computes 182 statistics across five input tiers. Give it a return
 series, a trade log, positions, a benchmark, or several strategies, and it
 returns typed results with the formula and its citation attached to every
 number.
@@ -41,7 +41,7 @@ Three libraries (`empyrical`, `pyfolio`, `QuantStats`) split strategy
 evaluation across three incompatible APIs. StratStat is one library with more
 metrics, one call shape, and the working shown on every number.
 
-- **More coverage.** 176 metrics across five input tiers (returns, benchmark,
+- **More coverage.** 182 metrics across five input tiers (returns, benchmark,
   exposure, trades, compare). QuantStats exposes roughly 75.
 - **Provenance on every result.** Every `MetricResult` carries its name,
   category, annualization factor, and the citation for its formula, so you can
@@ -179,19 +179,19 @@ was skipped, excluded, and deduplicated, so nothing is dropped silently.
 
 ## Metrics
 
-176 metrics across eight categories. Each returns a `MetricResult` with a
+182 metrics across eight categories. Each returns a `MetricResult` with a
 `meta["ref"]` citation. The full list with formulas is in the
 [formula reference](docs/formula-reference.md).
 
 | Category | Count | What it measures | Example metrics |
 |---|---|---|---|
-| Descriptive | 27 | Distribution and summary of returns | `cagr`, `annualized_volatility`, `skewness` |
+| Descriptive | 30 | Distribution and summary of returns | `cagr`, `annualized_volatility`, `rolling_summary` |
 | Risk | 24 | Downside, tail, and drawdown risk | `max_drawdown`, `var`, `cvar` |
 | Risk adjusted | 23 | Return per unit of risk | `sharpe_ratio`, `sortino_ratio`, `calmar_ratio` |
 | Inference | 14 | Confidence and significance of performance | `psr`, `sharpe_ci_analytic`, `bias_ratio` |
-| Benchmark | 20 | Performance relative to a benchmark | `alpha`, `beta`, `information_ratio` |
+| Benchmark | 22 | Performance relative to a benchmark | `alpha`, `beta`, `information_ratio` |
 | Exposure | 24 | Position and book structure | `gross_exposure`, `net_exposure`, `turnover` |
-| Trades | 37 | Round trip and trade log statistics | `win_rate`, `profit_factor`, `expectancy` |
+| Trades | 38 | Round trip and trade log statistics | `win_rate`, `profit_factor`, `expectancy` |
 | Compare | 7 | Several strategies side by side | `correlation_matrix`, `diversification_ratio`, `pbo` |
 
 `rolling(metric_name, window)` slides any metric over time, and
@@ -344,14 +344,14 @@ src/stratstat/
   core/                     # pure computation, numpy only
     _utils.py               #   shared helpers
     returns/
-      descriptive.py        #   27 metrics
+      descriptive.py        #   30 metrics
       risk.py               #   24 metrics
       risk_adjusted.py      #   23 metrics
       inference.py          #   14 metrics
       wrappers.py           #   rolling, by_regime
-    benchmark.py            #   20 metrics
+    benchmark.py            #   22 metrics
     exposure.py             #   24 metrics
-    trades.py               #   37 metrics
+    trades.py               #   38 metrics
     compare.py              #    7 metrics
   report/                   # plotly, optional extra
   inputs.py                 #   input containers
