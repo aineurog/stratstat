@@ -14,7 +14,7 @@ series, a trade log, positions, a benchmark, or several strategies, and it
 returns typed results with the formula and its citation attached to every
 number.
 
-> **Status:** early release, version 0.1.0. The metric and report APIs work
+> **Status:** early release, version 0.2.0. The metric and report APIs work
 > today, but several planned features are not implemented yet, including batch
 > strategy computation, resampling of irregular bars, and reconstruction of
 > positions from a trade log. The public API may still change before 1.0.

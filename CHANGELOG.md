@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Planned
+
+- `compute_strategies` batch computation across many strategies.
+- `resample_returns` for irregular bars.
+- `positions_from_ledger` for reconstructing positions from a trade log.
+- Buy and hold benchmark, per asset trade breakdowns, and calendar based
+  densifying.
+
+## [0.2.0] - 2026-11-27
+
 ### Added
 
 - Machine readable units on every result. `MetricResult.meta["units"]` now
@@ -40,14 +50,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `upper_bound`).
 - `underperforming_periods` now reports its percentage on a 0–100 scale
   instead of a 0–1 fraction, matching the `pct` label.
-
-### Planned
-
-- `compute_strategies` batch computation across many strategies.
-- `resample_returns` for irregular bars.
-- `positions_from_ledger` for reconstructing positions from a trade log.
-- Buy and hold benchmark, per asset trade breakdowns, and calendar based
-  densifying.
 
 ## [0.1.0] - 2026-10-22
 
